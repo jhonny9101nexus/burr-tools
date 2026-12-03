@@ -28,6 +28,7 @@
 #include "../lib/problem.h"
 #include "../lib/millable.h"
 #include "../lib/voxeltable.h"
+#include "../lib/kanel.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
@@ -175,7 +176,7 @@ statusWindow_c::statusWindow_c(puzzle_c * p) : LFl_Double_Window(true), puz(p), 
 
   (new LFl_Scroll(0, 0, 1, 1))->type(Fl_Scroll::VERTICAL_ALWAYS);
 
-  unsigned int cols = 27;
+  unsigned int cols = 31;
 
   // 2 more columns for notchable and millable
   if (p->getGridType()->getType() == gridType_c::GT_BRICKS)
@@ -332,6 +333,33 @@ statusWindow_c::statusWindow_c(puzzle_c * p) : LFl_Double_Window(true), puz(p), 
       col += 2;
     }
 
+    {
+      /* Kanel number and bar length. Kanel only describes the 4 inner cells,
+       * so the length is always shown next to it */
+      kanelInfo_t k = kanelClassify(v);
+
+      if (k.applicable) {
+        if (k.selfMirror)
+          snprintf(tmp, 200, "%i", k.kanel);
+        else
+          snprintf(tmp, 200, "%i (espejo: %i)", k.kanel, k.mirror);
+        b = new LFl_Box("", col, s+head);
+        b->copy_label(tmp);
+        b->box(FL_NO_BOX);
+        col += 2;
+
+        snprintf(tmp, 200, "%i", k.length);
+        b = new LFl_Box("", col, s+head);
+        b->copy_label(tmp);
+        b->box(FL_NO_BOX);
+        col += 2;
+      } else {
+        b = new LFl_Box("No aplica", col, s+head);
+        b->box(FL_NO_BOX);
+        col += 4;
+      }
+    }
+
     if (!p->getGridType()->getSymmetries()->symmetryKnown(v)) {
       b = new LFl_Box("---", col, s+head);
       b->color(fltkPieceColor(s));
@@ -401,6 +429,12 @@ statusWindow_c::statusWindow_c(puzzle_c * p) : LFl_Double_Window(true), puz(p), 
     (new LFl_Box("Fresa", col++, 1))->pitch(2);
     new LFl_Line(col++, 0, 1, lines+head, 2);
   }
+
+  (new LFl_Box("Burr", col, 0, 3))->pitch(2);
+  (new LFl_Box("Känel", col++, 1))->pitch(2);
+  new LFl_Line(col++, 1, 1, lines+head-1, 1);
+  (new LFl_Box("Longitud", col++, 1))->pitch(2);
+  new LFl_Line(col++, 0, 1, lines+head, 2);
 
   (new LFl_Box("Sim", col++, 0, 1))->pitch(2);
 
