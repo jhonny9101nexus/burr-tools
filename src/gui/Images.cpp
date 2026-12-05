@@ -153,6 +153,7 @@
 #include "images/RenderModeVoxel.xpm"
 #include "images/RenderModeEdges.xpm"
 #include "images/RenderModeSTL.xpm"
+#include "images/RenderModeModern.xpm"
 
 Fl_Pixmap * pixmapList_c::get(const char * data[]) {
   list.push_back(std::make_unique<Fl_Pixmap>(data));

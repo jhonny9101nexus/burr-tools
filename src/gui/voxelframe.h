@@ -31,6 +31,7 @@
 #include <FL/gl.h>
 #pragma GCC diagnostic pop
 
+#include <memory>
 #include <vector>
 
 class voxel_c;
@@ -110,7 +111,8 @@ class voxelFrame_c : public Fl_Gl_Window {
     typedef enum {
       styleVoxel,      // each voxel painted with its own bevel lines
       styleEdges,      // flat faces with black lines at the real shape edges
-      styleSTL         // the mesh the STL export produces: bevels and gaps between pieces
+      styleSTL,        // the mesh the STL export produces: bevels and gaps between pieces
+      styleModern      // the STL mesh with softer light, see-through variable voxels and a gradient background
     } renderStyle;
     void setRenderStyle(renderStyle style);
     renderStyle getRenderStyle(void) const { return curStyle; }
@@ -246,6 +248,10 @@ class voxelFrame_c : public Fl_Gl_Window {
       bool useChecker = false;
       Polyhedron * poly = nullptr;
       Polyhedron * pickPoly = nullptr;  // the flat mesh of the edge-line style, used to pick in the other styles
+
+      /* the variable voxels as a solid of their own, modern style only. It is
+       * made and dropped together with poly, see drawShape() */
+      std::shared_ptr<Polyhedron> polyVar;
       GLuint list = 0;  // the display list for this shape 0 means no list defined
 
       /* The entry's own geometry bounds, in its local drawing units, before the
@@ -272,6 +278,14 @@ class voxelFrame_c : public Fl_Gl_Window {
     std::vector<colorInfo> palette;
 
     void drawShape(shapeInfo * shape);
+
+    /* the modern style: its meshes, its see-through variable voxels, its
+     * light and its background. None of these do anything in other styles. */
+    static void buildModernMeshes(shapeInfo * shape);
+    bool hasVariableLayer(const shapeInfo & s) const;
+    void drawVariableVoxels(const shapeInfo * shape) const;
+    void setModernLight(void) const;
+    void drawModernBackground(void) const;
 
     /* give an entry a voxel shape, recording its bounds and hotspot; the only
      * way `shape` is ever set */

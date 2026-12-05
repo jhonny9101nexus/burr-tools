@@ -28,6 +28,7 @@
 #include "platform.h"
 
 #include "../lib/voxel.h"
+#include "../lib/gridtype.h"
 #include "../lib/puzzle.h"
 #include "../lib/problem.h"
 #include "../lib/assembly.h"
@@ -71,7 +72,7 @@ voxelFrame_c::voxelFrame_c(int x,int y,int w,int h) :
   insideVisible(false)
 {
   int style = config.renderStyle();
-  if (style >= styleVoxel && style <= styleSTL)
+  if (style >= styleVoxel && style <= styleModern)
     curStyle = (renderStyle)style;
 
   Fl::use_high_res_GL(1);
@@ -506,6 +507,8 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
 
     if (!shape->poly)
     {
+      shape->polyVar.reset();
+
       if (shape->mode == gridline)
       {
         shape->poly = shape->shape->getWireframeMesh();
@@ -517,6 +520,10 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
       else if (curStyle == styleSTL)
       {
         shape->poly = shape->shape->getSTLMesh();
+      }
+      else if (curStyle == styleModern)
+      {
+        buildModernMeshes(shape);
       }
       else
       {
@@ -717,7 +724,192 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
   }
 }
 
+/* The translucent layer of the variable voxels in the modern style, above the
+ * layers of the pieces. */
+static const unsigned int variableLayer = 0xFFFFFFFF;
+
+/* The fixed and the variable voxels are meshed as two solids, each from a copy
+ * of the shape that holds only those voxels: the bevel mesher takes the filled
+ * voxels and would leave the variable ones out. */
+void voxelFrame_c::buildModernMeshes(shapeInfo * shape) {
+
+  auto mesh = [](const voxel_c * v) -> Polyhedron * {
+    return v->countState(voxel_c::VX_FILLED) ? v->getSTLMesh() : new Polyhedron();
+  };
+
+  const voxel_c * vx = shape->shape;
+
+  if (vx->countState(voxel_c::VX_VARIABLE) == 0) {
+    shape->poly = mesh(vx);
+    return;
+  }
+
+  std::unique_ptr<voxel_c> fixed(vx->getGridType()->getVoxel(vx));
+  std::unique_ptr<voxel_c> variable(vx->getGridType()->getVoxel(vx));
+
+  for (unsigned int i = 0; i < vx->getXYZ(); i++) {
+    if (vx->getState(i) == voxel_c::VX_VARIABLE) {
+      fixed->setState(i, voxel_c::VX_EMPTY);
+      variable->setState(i, voxel_c::VX_FILLED);
+    } else if (vx->getState(i) == voxel_c::VX_FILLED)
+      variable->setState(i, voxel_c::VX_EMPTY);
+  }
+
+  shape->poly = mesh(fixed.get());
+  shape->polyVar.reset(mesh(variable.get()));
+}
+
+bool voxelFrame_c::hasVariableLayer(const shapeInfo & s) const {
+  // picking uses the flat mesh, which already has the variable voxels
+  return curStyle == styleModern && pickx < 0 && s.shape && s.mode == normal &&
+    s.shape->countState(voxel_c::VX_VARIABLE) > 0;
+}
+
+void voxelFrame_c::drawVariableVoxels(const shapeInfo * shape) const {
+
+  if (!shape->polyVar)
+    return;
+
+  const float alpha = std::min(shape->a, 0.5f);
+
+  for (Polyhedron::const_face_iterator it = shape->polyVar->fBegin(); it != shape->polyVar->fEnd(); ++it) {
+
+    const Face * f = *it;
+
+    if (f->hole())
+      continue;
+
+    float c[3] = { darkPieceColor(shape->r), darkPieceColor(shape->g), darkPieceColor(shape->b) };
+
+    if (colors == paletteColor && f->_color > 0 && f->_color <= palette.size()) {
+      c[0] = palette[f->_color-1].r;
+      c[1] = palette[f->_color-1].g;
+      c[2] = palette[f->_color-1].b;
+    }
+
+    // a lighter tint of the piece's colour, lighter still when dimmed
+    for (float & v : c) {
+      v = 1 - (1 - v) * 0.75f;
+      if (shape->dim) v = 1 - (1 - v) * 0.2f;
+    }
+
+    if (colors == anaglyphColor || colors == anaglyphColorL) {
+      const float grey = 1 - (1 - (0.3f*c[0] + 0.6f*c[1] + 0.1f*c[2])) / 3;
+      c[0] = c[1] = c[2] = grey;
+    }
+
+    glColor4f(c[0], c[1], c[2], alpha);
+    glNormal3fv(f->normal().getData());
+
+    glBegin(GL_TRIANGLES);
+
+    Face::const_edge_circulator e = f->begin();
+    Face::const_edge_circulator sentinel = e;
+    ++e;
+    Vector3Df start = (*e)->dst()->position();
+    ++e;
+
+    do {
+      glVertex3fv(start.getData());
+      glVertex3fv((*e)->dst()->position().getData());
+      ++e;
+      glVertex3fv((*e)->dst()->position().getData());
+    } while (e != sentinel);
+
+    glEnd();
+  }
+}
+
+/* A key light with a faint highlight and a weak fill light from the other side,
+ * both directional, so that all of a flat face gets one shade. The caller
+ * saves and restores the lighting state. */
+void voxelFrame_c::setModernLight(void) const {
+
+  const GLfloat none[]        = { 0.0f, 0.0f, 0.0f, 1.0f };
+  const GLfloat keyDir[]      = { 0.55f, 0.75f, 0.60f, 0.0f };
+  const GLfloat keyAmbient[]  = { 0.26f, 0.26f, 0.26f, 1.0f };
+  const GLfloat keyDiffuse[]  = { 0.62f, 0.62f, 0.62f, 1.0f };
+  const GLfloat keySpecular[] = { 0.22f, 0.22f, 0.22f, 1.0f };
+  const GLfloat fillDir[]     = { -0.7f, -0.2f, 0.6f, 0.0f };
+  const GLfloat fillDiffuse[] = { 0.10f, 0.10f, 0.12f, 1.0f };
+  const GLfloat white[]       = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+  // the directions are relative to the viewer
+  glPushMatrix();
+  glLoadIdentity();
+
+  glLightfv(GL_LIGHT1, GL_POSITION, keyDir);
+  glLightfv(GL_LIGHT1, GL_AMBIENT, keyAmbient);
+  glLightfv(GL_LIGHT1, GL_DIFFUSE, keyDiffuse);
+  glLightfv(GL_LIGHT1, GL_SPECULAR, keySpecular);
+
+  glLightfv(GL_LIGHT2, GL_POSITION, fillDir);
+  glLightfv(GL_LIGHT2, GL_AMBIENT, none);
+  glLightfv(GL_LIGHT2, GL_DIFFUSE, fillDiffuse);
+  glLightfv(GL_LIGHT2, GL_SPECULAR, none);
+  glEnable(GL_LIGHT2);
+
+  glPopMatrix();
+
+  glMaterialfv(GL_FRONT, GL_SPECULAR, white);
+  glMaterialf(GL_FRONT, GL_SHININESS, 24);
+}
+
+/* The light gradient behind the pieces. Only on screen: exported pictures have
+ * the background chosen in their dialog, and picking and vector export must not
+ * see it as geometry. */
+void voxelFrame_c::drawModernBackground(void) const {
+
+  if (curStyle != styleModern || cb || pickx >= 0)
+    return;
+
+  GLint renderMode;
+  glGetIntegerv(GL_RENDER_MODE, &renderMode);
+  if (renderMode != GL_RENDER)
+    return;
+
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glLoadIdentity();
+  glOrtho(0, 1, 0, 1, -1, 1);
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix();
+  glLoadIdentity();
+
+  glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
+
+  glDisable(GL_LIGHTING);
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_CULL_FACE);
+  glDisable(GL_BLEND);
+  glDepthMask(GL_FALSE);
+  glShadeModel(GL_SMOOTH);
+
+  glBegin(GL_QUADS);
+  glColor3f(0.82f, 0.86f, 0.91f);
+  glVertex2f(0, 0);
+  glVertex2f(1, 0);
+  glColor3f(0.98f, 0.985f, 0.99f);
+  glVertex2f(1, 1);
+  glVertex2f(0, 1);
+  glEnd();
+
+  glPopAttrib();
+
+  glPopMatrix();                 // modelview
+  glMatrixMode(GL_PROJECTION);
+  glPopMatrix();
+  glMatrixMode(GL_MODELVIEW);
+}
+
 void voxelFrame_c::drawVoxelSpace() {
+
+  const bool modern = (curStyle == styleModern);
+
+  if (modern) {
+    glPushAttrib(GL_LIGHTING_BIT);
+    setModernLight();
+  }
 
   glShadeModel(GL_FLAT);
 
@@ -741,8 +933,13 @@ void voxelFrame_c::drawVoxelSpace() {
 
       glLoadName(piece);
 
-      if (opaque != (shape->a == 1)) continue;
-      if (!opaque && shape->layer != layer) continue;
+      // the modern style's variable voxels are a layer of their own
+      const bool variable = !opaque && layer == variableLayer && hasVariableLayer(*shape);
+
+      if (!variable) {
+        if (opaque != (shape->a == 1)) continue;
+        if (!opaque && shape->layer != layer) continue;
+      }
 
       glPushMatrix();
 
@@ -776,7 +973,7 @@ void voxelFrame_c::drawVoxelSpace() {
       }
 
       // the overlays are colour only, they stay out of the depth run
-      if (overlays && _showCoordinateSystem && shape->shape) {
+      if (overlays && !variable && _showCoordinateSystem && shape->shape) {
         if (_useLightning) glDisable(GL_LIGHTING);
         glDisable(GL_BLEND);
         glBegin(GL_LINES);
@@ -813,11 +1010,14 @@ void voxelFrame_c::drawVoxelSpace() {
         glEnable(GL_BLEND);
       }
 
-      drawShape(shape);
+      if (variable)
+        drawVariableVoxels(shape);
+      else
+        drawShape(shape);
 
       // the marker should be only active, when only one shape is there
       // otherwise it's drawn for every shape
-      if (overlays && (markerType >= 0) && (mX1 <= mX2) && (mY1 <= mY2))
+      if (overlays && !variable && (markerType >= 0) && (mX1 <= mX2) && (mY1 <= mY2))
       {
         if (_useLightning) glDisable(GL_LIGHTING);
         glDisable(GL_BLEND);
@@ -890,8 +1090,12 @@ void voxelFrame_c::drawVoxelSpace() {
   // pieces fading in at the same time, whichever is nearer.
   std::vector<unsigned int> layers;
   for (const shapeInfo & s : shapes)
-    if (s.a != 0 && s.a != 1 && s.mode != invisible && (s.shape || s.poly))
-      layers.push_back(s.layer);
+    if (s.a != 0 && s.mode != invisible && (s.shape || s.poly)) {
+      if (s.a != 1)
+        layers.push_back(s.layer);
+      if (hasVariableLayer(s))
+        layers.push_back(variableLayer);
+    }
   std::sort(layers.begin(), layers.end());
   layers.erase(std::unique(layers.begin(), layers.end()), layers.end());
 
@@ -934,6 +1138,9 @@ void voxelFrame_c::drawVoxelSpace() {
   glDepthFunc(GL_LESS);
   glDisable(GL_CULL_FACE);
   glDepthMask(GL_TRUE);
+
+  if (modern)
+    glPopAttrib();
 
   if (previewHintKind != 0)
     drawPreviewHint();
@@ -2028,6 +2235,7 @@ void voxelFrame_c::draw(bool withViewCube) {
     glColorMask(GL_TRUE, GL_FALSE, GL_FALSE, GL_TRUE);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    drawModernBackground();
     drawVoxelSpace();
 
     glPopMatrix();
@@ -2043,6 +2251,7 @@ void voxelFrame_c::draw(bool withViewCube) {
     glColorMask(GL_FALSE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    drawModernBackground();
     drawVoxelSpace();
 
     glPopMatrix();
@@ -2052,6 +2261,7 @@ void voxelFrame_c::draw(bool withViewCube) {
   }
 
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  drawModernBackground();
   drawVoxelSpace();
 
   glPopMatrix();

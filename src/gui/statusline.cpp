@@ -65,6 +65,10 @@ LStatusLine::LStatusLine(int x, int y, int w, int h) : layouter_c(x, y, w, h) {
   b->image(pm.get(RenderModeSTL_xpm));
   b->tooltip("Dibujar las piezas como las produce la exportación STL");
 
+  b = rstyle->addButton();
+  b->image(pm.get(RenderModeModern_xpm));
+  b->tooltip("Moderno: piezas biseladas con luz suave y fondo en degradado");
+
   rstyle->select(config.renderStyle());
 
 #ifdef __APPLE__
@@ -98,6 +102,7 @@ voxelFrame_c::renderStyle LStatusLine::getRenderStyle(void) const {
     case 0: return voxelFrame_c::styleVoxel;
     case 1: return voxelFrame_c::styleEdges;
     case 2: return voxelFrame_c::styleSTL;
+    case 3: return voxelFrame_c::styleModern;
     default: return voxelFrame_c::styleVoxel;
   }
 }

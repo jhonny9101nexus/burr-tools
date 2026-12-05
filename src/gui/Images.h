@@ -157,6 +157,7 @@ extern const char * ViewModeInsides_xpm[];
 extern const char * RenderModeVoxel_xpm[];
 extern const char * RenderModeEdges_xpm[];
 extern const char * RenderModeSTL_xpm[];
+extern const char * RenderModeModern_xpm[];
 
 /* just a little cache to make sure the pixmaps are freed after usage
  *
