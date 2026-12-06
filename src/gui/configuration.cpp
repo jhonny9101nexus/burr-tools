@@ -184,7 +184,7 @@ configuration_c::configuration_c(void) {
                  undoChoices);
 
     CNF_INT_D_RANGE("numthreads", &i_num_threads, "Hilos de trabajo",
-               "Hilos usados para ensamblar y desensamblar. Ambas etapas comparten"
+               "Hilos usados para ensamblar y desensamblar. Ambas etapas comparten "
                "este grupo, así que aumentarlo acelera ambas.",
                i_num_threads_default.c_str(), 1, (int)hw);
   }
