@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <memory>
 #include <ranges>
+#include <string>
 #include <thread>
 
 #include "../lib/bt_assert.h"
@@ -31,6 +32,7 @@
 #include "../tools/homedir.h"
 
 #include "Layouter.h"
+#include "theme.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
@@ -50,19 +52,28 @@ unsigned int configuration_c::undoDepth(void) const {
   return depths[idx];
 }
 
+/* The settings file, normally <Documents>/.burrtools.rc. The environment
+ * variable BURRTOOLS_RC names another file instead, so a test run can use
+ * scratch settings without touching the real ones.
+ */
+static std::string local_config_file_name(void) {
+
+  const char * env = getenv("BURRTOOLS_RC");
+  if (env && *env)
+    return env;
+
+  return homedir() + ".burrtools.rc";
+}
+
 static FILE *create_local_config_file(void) {
 
-  char n[200];
-  snprintf(n, 199, "%s.burrtools.rc", homedir().c_str());
-  return fopen(n, "w");
+  return fopen(local_config_file_name().c_str(), "w");
 
 }
 
 static void open_local_config_file(luaClass_c & L) {
 
-  char n[200];
-  snprintf(n, 199, "%s.burrtools.rc", homedir().c_str());
-  L.doFile(n);
+  L.doFile(local_config_file_name().c_str());
 
 }
 
@@ -141,6 +152,23 @@ configuration_c::configuration_c(void) {
              "Mostrar el cubo de orientación 3D en la esquina de la vista previa. Haz clic en él para ajustar la vista a una cara, arista o vértice.",
              "true");
   {
+    /* The dialog lists entries in reverse order of registration, so the
+     * accent goes first to show below the theme.
+     */
+    /* Same names and order as the modes of Sonex JB. */
+    static const char * accentChoices[] = { "Verde", "Azul", "Naranja", nullptr };
+    CNF_CHOICE_D("accent", &i_accent_idx, "Color de acento",
+                 "Color de la selección, el foco, los botones activos y las barras de progreso en el tema oscuro. Se aplica al reiniciar BurrTools.",
+                 "0",  /* default index 0 = Verde */
+                 accentChoices);
+
+    static const char * themeChoices[] = { "Claro", "Oscuro", nullptr };
+    CNF_CHOICE_D("theme", &i_theme_idx, "Tema",
+                 "Claro es el aspecto de siempre. Oscuro usa paneles oscuros y el color de acento. Se aplica al reiniciar BurrTools.",
+                 "1",  /* default index 1 = Oscuro */
+                 themeChoices);
+  }
+  {
     unsigned int hw = std::thread::hardware_concurrency();
     hw = hw ? std::min(hw, 256u) : 1u;
     unsigned int def = std::max(1u, hw * 6 / 10);
@@ -215,7 +243,7 @@ public:
   SettingsWrapBox(const char *txt, int x, int y, int wrapWidth)
     : LFl_Box(txt, x, y, 1, 1), wrapW(wrapWidth) {
     align(FL_ALIGN_WRAP | FL_ALIGN_TOP_LEFT | FL_ALIGN_INSIDE);
-    labelcolor(FL_INACTIVE_COLOR);
+    labelcolor(theme::hintText());
     weight(1, 0);
   }
 

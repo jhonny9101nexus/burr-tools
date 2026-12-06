@@ -29,6 +29,7 @@
 #include <FL/Fl_Multiline_Output.H>
 
 #include <math.h>
+#include "theme.h"
 
 // some tool widgets, that may be swapped out later into another file
 
@@ -50,7 +51,7 @@ class LineSpacer : Fl_Widget {
 
       if (lines <= 1) return;
 
-      fl_color(0);
+      fl_color(0);  // FL_FOREGROUND_COLOR, which the dark theme turns light
 
       if (vertical) {
 
@@ -89,7 +90,7 @@ VoxelEditGroup_c::VoxelEditGroup_c(int x, int y, int w, int h, puzzle_c * puzzle
 
   zselect = new Fl_Slider(x, y, 15, h);
   zselect->tooltip("Seleccionar el plano Z");
-  zselect->color((Fl_Color)237);
+  zselect->color(theme::sliderTrough());
   zselect->step(1);
   zselect->callback(cb_VoxelEditGroupZselect_stub, this);
   zselect->clear_visible_focus();
@@ -99,12 +100,12 @@ VoxelEditGroup_c::VoxelEditGroup_c(int x, int y, int w, int h, puzzle_c * puzzle
   {
     Fl_Box* o = new Fl_Box(x+25, y, 5, h-5);
     o->box(FL_FLAT_BOX);
-    o->color(fl_rgb_color(0, 192, 0));
+    o->color(theme::axisY(fl_rgb_color(0, 192, 0)));
   }
   {
     Fl_Box* o = new Fl_Box(x+25, y+h-5, w-25, 5);
     o->box(FL_FLAT_BOX);
-    o->color((Fl_Color)1);
+    o->color(theme::axisX((Fl_Color)1));
   }
 
   sqedit = ggt->getGridEditor(x+35, y, w-35, h-10, puzzle);

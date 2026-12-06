@@ -19,6 +19,7 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
 #include "buttongroup.h"
+#include "theme.h"
 
 static void cb_ButtonGroup_stub(Fl_Widget* o, void* v) { static_cast<ButtonGroup_c*>(v)->cb_Push(static_cast<Fl_Button*>(o)); }
 
@@ -31,7 +32,7 @@ LFl_Button * ButtonGroup_c::addButton(void) {
   int c = children();
 
   LFl_Button * b = new LFl_Button(0, c, 0, 1, 1);
-  b->selection_color(fl_lighter(color()));
+  b->selection_color(theme::toggleSelection(color()));
   b->clear_visible_focus();
   b->setPadding(2, 0);
 

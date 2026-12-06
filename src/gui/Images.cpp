@@ -19,6 +19,10 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
 #include "Images.h"
+#include "theme.h"
+
+#include <FL/Fl_Pixmap.H>
+#include <FL/Fl_RGB_Image.H>
 
 #define static
 
@@ -155,8 +159,62 @@
 #include "images/RenderModeSTL.xpm"
 #include "images/RenderModeModern.xpm"
 
-Fl_Pixmap * pixmapList_c::get(const char * data[]) {
-  list.push_back(std::make_unique<Fl_Pixmap>(data));
+#undef static
+
+/* Put an icon on a light plate with rounded corners. The pixmap's
+ * transparent pixels become the plate; the corners stay transparent so the
+ * button behind them, and its accent colour when pressed, still shows.
+ */
+static Fl_Image * onPlate(const Fl_Pixmap & pm) {
+
+  static const unsigned char plate[3] = { 0xD6, 0xDB, 0xE2 };
+  const int radius = 3;
+
+  Fl_RGB_Image rgba(&pm, FL_BLACK);   // 4 channels; transparent pixels get alpha 0
+
+  const int w = rgba.data_w();
+  const int h = rgba.data_h();
+  const int d = rgba.d();
+  const int ld = rgba.ld() ? rgba.ld() : w * d;
+  const unsigned char * src = (const unsigned char *)rgba.data()[0];
+
+  unsigned char * out = new unsigned char[w * h * 4];
+
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+
+      const unsigned char * s = src + y * ld + x * d;
+      unsigned char * o = out + (y * w + x) * 4;
+
+      bool opaque = (d == 4) ? (s[3] != 0) : true;
+
+      /* outside the rounded rectangle? */
+      int cx = (x < radius) ? radius - x : (x >= w - radius) ? x - (w - radius - 1) : 0;
+      int cy = (y < radius) ? radius - y : (y >= h - radius) ? y - (h - radius - 1) : 0;
+      bool corner = (cx * cx + cy * cy) > radius * radius;
+
+      if (opaque) {
+        o[0] = s[0]; o[1] = s[1]; o[2] = s[2]; o[3] = 255;
+      } else if (corner) {
+        o[0] = o[1] = o[2] = o[3] = 0;
+      } else {
+        o[0] = plate[0]; o[1] = plate[1]; o[2] = plate[2]; o[3] = 255;
+      }
+    }
+
+  Fl_RGB_Image * img = new Fl_RGB_Image(out, w, h, 4);
+  img->alloc_array = 1;
+  if (pm.w() != w || pm.h() != h)
+    img->scale(pm.w(), pm.h(), 0, 1);
+  return img;
+}
+
+Fl_Image * pixmapList_c::get(const char * data[]) {
+  if (theme::dark()) {
+    Fl_Pixmap pm(data);
+    list.emplace_back(onPlate(pm));
+  } else
+    list.push_back(std::make_unique<Fl_Pixmap>(data));
   return list.back().get();
 }
 

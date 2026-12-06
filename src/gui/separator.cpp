@@ -19,6 +19,7 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
 #include "separator.h"
+#include "theme.h"
 
 LSeparator_c::LSeparator_c(int x, int y, int w, int h, const char * label, bool button) : Fl_Group(0, 0, 300, 10), layoutable_c(x, y, w, h) {
 
@@ -33,7 +34,9 @@ LSeparator_c::LSeparator_c(int x, int y, int w, int h, const char * label, bool 
 
     lw = lh = 0;
     fl_measure(label, lw, lh);
-    (new Fl_Box(FL_FLAT_BOX, x, y, lw+4, h, label))->labelsize(labelsize()-4);
+    Fl_Box * title = new Fl_Box(FL_FLAT_BOX, x, y, lw+4, h, label);
+    title->labelsize(labelsize()-4);
+    title->labelcolor(theme::secondaryText(title->labelcolor()));
 
     x += lw + 6;
     w -= lw + 6;

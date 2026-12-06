@@ -30,6 +30,7 @@
 
 #include <FL/fl_draw.H>
 #include <FL/Fl_Int_Input.H>
+#include "theme.h"
 
 /* this is the groups editor table
  */
@@ -122,7 +123,7 @@ void groupsEditorTab_c::draw_cell(TableContext context, int r, int c, int x, int
         snprintf(s, 40, "Gr %i", c-2);
 
       /* output the text */
-      fl_color(FL_BLACK);
+      fl_color(theme::panelText());
       fl_draw(s, x, y, w, h, FL_ALIGN_CENTER);
 
     }
@@ -224,7 +225,7 @@ void groupsEditorTab_c::draw_cell(TableContext context, int r, int c, int x, int
       }
 
       /* draw a black frame around the cell to make it visible */
-      fl_color(FL_BLACK);
+      fl_color(theme::tableLine());
       fl_rect(x, y, w, h);
     }
 

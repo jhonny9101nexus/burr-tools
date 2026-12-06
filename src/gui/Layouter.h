@@ -55,6 +55,7 @@
 #pragma GCC diagnostic pop
 
 #include <vector>
+#include "theme.h"
 
 class layoutable_c {
 
@@ -235,7 +236,9 @@ class LFl_Button : public Fl_Button, public layoutable_c {
 
   public:
 
-  LFl_Button(const char * text, int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Button(0, 0, 0, 0, text), layoutable_c(x, y, w, h), padX(4), padY(4) {}
+  LFl_Button(const char * text, int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Button(0, 0, 0, 0, text), layoutable_c(x, y, w, h), padX(4), padY(4) {
+    selection_color(theme::buttonSelection(selection_color()));
+  }
 
   void setPadding(int x, int y) { padX = x; padY = y; }
 
@@ -244,6 +247,10 @@ class LFl_Button : public Fl_Button, public layoutable_c {
     ((LFl_Button*)this)->measure_label(*width, *height);
     *width += padX;
     *height += padY;
+    if (image()) {
+      *width += 2 * theme::imagePad();
+      *height += 2 * theme::imagePad();
+    }
   }
 };
 
@@ -253,6 +260,8 @@ class LFl_Check_Button : public Fl_Check_Button, public layoutable_c {
 
   LFl_Check_Button(const char * text, int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Check_Button(0, 0, 0, 0, text), layoutable_c(x, y, w, h) {
     stretchVCenter();
+    down_box(theme::checkBox(down_box()));
+    selection_color(theme::checkMark(selection_color()));
   }
 
   virtual void getMinSize(int *width, int *height) const {
@@ -270,6 +279,7 @@ class LFl_Round_Button : public Fl_Round_Button, public layoutable_c {
 
   LFl_Round_Button(const char *text, int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Round_Button(0, 0, 0, 0, text), layoutable_c(x, y, w, h) {
     stretchVCenter();
+    selection_color(theme::checkMark(selection_color()));
   }
 
   virtual void getMinSize(int *width, int *height) const {
@@ -288,6 +298,7 @@ class LFl_Radio_Button : public Fl_Round_Button, public layoutable_c {
   LFl_Radio_Button(const char *text, int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Round_Button(0, 0, 0, 0, text), layoutable_c(x, y, w, h) {
     stretchVCenter();
     type(FL_RADIO_BUTTON);
+    selection_color(theme::checkMark(selection_color()));
   }
 
   virtual void getMinSize(int *width, int *height) const {
@@ -350,6 +361,18 @@ class LFl_Input : public Fl_Input, public layoutable_c {
     stretchVCenter();
   }
 
+  /* Accent border while the field has the keyboard focus (dark theme). */
+  void draw(void) {
+    Fl_Input::draw();
+    theme::drawFocus(this);
+  }
+
+  int handle(int event) {
+    if (theme::dark() && (event == FL_FOCUS || event == FL_UNFOCUS))
+      redraw();
+    return Fl_Input::handle(event);
+  }
+
   virtual void getMinSize(int *width, int *height) const {
     *width = 30;
     *height = 20;
@@ -382,6 +405,18 @@ class LFl_Int_Input : public Fl_Int_Input, public layoutable_c {
     stretchVCenter();
   }
 
+  /* Accent border while the field has the keyboard focus (dark theme). */
+  void draw(void) {
+    Fl_Int_Input::draw();
+    theme::drawFocus(this);
+  }
+
+  int handle(int event) {
+    if (theme::dark() && (event == FL_FOCUS || event == FL_UNFOCUS))
+      redraw();
+    return Fl_Int_Input::handle(event);
+  }
+
   virtual void getMinSize(int *width, int *height) const {
     *width = 30;
     *height = 20;
@@ -398,6 +433,18 @@ class LFl_Float_Input : public Fl_Float_Input, public layoutable_c {
 
   LFl_Float_Input(int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Float_Input(0, 0, 0, 0), layoutable_c(x, y, w, h) {
     stretchVCenter();
+  }
+
+  /* Accent border while the field has the keyboard focus (dark theme). */
+  void draw(void) {
+    Fl_Float_Input::draw();
+    theme::drawFocus(this);
+  }
+
+  int handle(int event) {
+    if (theme::dark() && (event == FL_FOCUS || event == FL_UNFOCUS))
+      redraw();
+    return Fl_Float_Input::handle(event);
   }
 
   virtual void getMinSize(int *width, int *height) const {
@@ -465,6 +512,14 @@ class LFl_Roller : public Fl_Roller, public layoutable_c {
 
     LFl_Roller(int x = 0, int y = 0, int w = 1, int h = 1) : Fl_Roller(0, 0, 0, 0), layoutable_c(x, y, w, h) {}
 
+    /* Fl_Roller shades itself from the global grey ramp, which the dark
+     * theme makes nearly black; draw it with a lighter one.
+     */
+    void draw(void) {
+      theme::lightGreys greys;
+      Fl_Roller::draw();
+    }
+
     virtual void getMinSize(int *width, int *height) const {
       *width = 30;
       *height = 20;
@@ -480,6 +535,7 @@ class LFl_Double_Window : public Fl_Double_Window {
   public:
 
   LFl_Double_Window(bool resizab) : Fl_Double_Window(10, 10), res(resizab), placed(false) {
+    color(theme::window(color()));
     lay = new layouter_c();
     lay->resize(0, 0, 10, 10);
     resizable(lay);
@@ -502,7 +558,10 @@ class LFl_Tabs : public Fl_Tabs, public layoutable_c {
 
   public:
 
-    LFl_Tabs(int x, int y, int w, int h) : Fl_Tabs(0, 0, 100, 100), layoutable_c(x, y, w, h) { }
+    LFl_Tabs(int x, int y, int w, int h) : Fl_Tabs(0, 0, 100, 100), layoutable_c(x, y, w, h) {
+      selection_color(theme::tabSelection(selection_color()));
+      labelcolor(theme::onAccent(labelcolor()));  // text of the selected tab
+    }
 
     virtual void getMinSize(int *width, int *height) const;
     virtual void resize(int x, int y, int w, int h);

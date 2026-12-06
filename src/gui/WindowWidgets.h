@@ -24,6 +24,7 @@
 #include "Layouter.h"
 
 #include <FL/Fl_Button.H>
+#include "theme.h"
 
 // my button, the only change it that the box is automatically set to engraved
 class FlatButton : public Fl_Button {
@@ -33,18 +34,21 @@ public:
   FlatButton(int x, int y, int w, int h, const char * txt, const char * tt) : Fl_Button(x, y, w, h, txt) {
     tooltip(tt);
     clear_visible_focus();
+    selection_color(theme::buttonSelection(selection_color()));
   }
 
   FlatButton(int x, int y, int w, int h, const char * txt, const char * tt, Fl_Callback* cb, void * cb_para) : Fl_Button(x, y, w, h, txt) {
     tooltip(tt);
     callback(cb, cb_para);
     clear_visible_focus();
+    selection_color(theme::buttonSelection(selection_color()));
   }
 
   FlatButton(int x, int y, int w, int h, const char * txt, const char * tt, Fl_Callback1* cb, long cb_para) : Fl_Button(x, y, w, h, txt) {
     tooltip(tt);
     callback(cb, cb_para);
     clear_visible_focus();
+    selection_color(theme::buttonSelection(selection_color()));
   }
 
   FlatButton(int x, int y, int w, int h, Fl_Image * img, Fl_Image * inact, const char * tt, Fl_Callback1* cb, long cb_para) : Fl_Button(x, y, w, h) {
@@ -53,6 +57,7 @@ public:
     image(img);
     deimage(inact);
     clear_visible_focus();
+    selection_color(theme::buttonSelection(selection_color()));
   }
 };
 
@@ -77,6 +82,10 @@ public:
     ((LFlatButton_c*)this)->measure_label(*width, *height);
     *width += 4;
     *height += 4;
+    if (image()) {
+      *width += 2 * theme::imagePad();
+      *height += 2 * theme::imagePad();
+    }
   }
 };
 

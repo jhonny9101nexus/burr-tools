@@ -27,6 +27,7 @@
 
 #define GL_SILENCE_DEPRECATION 1
 #include <FL/Fl_Widget.H>
+#include "theme.h"
 
 class puzzle_c;
 class problem_c;
@@ -85,7 +86,9 @@ protected:
 
 public:
 
-  BlockList(int x, int y, int w, int h) : Fl_Widget(x, y, w, h), shift(0), lastHight(0xFFFFFFFF), callbackReason(0) {}
+  BlockList(int x, int y, int w, int h) : Fl_Widget(x, y, w, h), shift(0), lastHight(0xFFFFFFFF), callbackReason(0) {
+    color(theme::list(color()));
+  }
 
   /**
    * this sets the amount of pixels that the block list is shifted upwards from 0
@@ -395,7 +398,9 @@ protected:
 public:
 
   ColorConstraintsEdit(int x, int y, int w, int h, puzzle_c * p) :
-    Fl_Widget(x, y, w, h), shift(0), lastHight(0), puzzle(p), problem(0), sortByResult(false), currentSelect(0), callbackReason(0) {}
+    Fl_Widget(x, y, w, h), shift(0), lastHight(0), puzzle(p), problem(0), sortByResult(false), currentSelect(0), callbackReason(0) {
+    color(theme::list(color()));
+  }
 
   void setPuzzle(puzzle_c *pz, unsigned int prob);
 

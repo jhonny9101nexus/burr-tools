@@ -52,6 +52,7 @@
 #endif
 
 #include "gl2ps.h"
+#include "theme.h"
 
 voxelFrame_c::voxelFrame_c(int x,int y,int w,int h) :
   Fl_Gl_Window(x,y,w,h),
@@ -71,6 +72,8 @@ voxelFrame_c::voxelFrame_c(int x,int y,int w,int h) :
   pickx(-1), picky(-1),
   insideVisible(false)
 {
+  color(theme::view3D(color()));
+
   int style = config.renderStyle();
   if (style >= styleVoxel && style <= styleModern)
     curStyle = (renderStyle)style;
@@ -885,14 +888,52 @@ void voxelFrame_c::drawModernBackground(void) const {
   glDepthMask(GL_FALSE);
   glShadeModel(GL_SMOOTH);
 
-  glBegin(GL_QUADS);
-  glColor3f(0.82f, 0.86f, 0.91f);
-  glVertex2f(0, 0);
-  glVertex2f(1, 0);
-  glColor3f(0.98f, 0.985f, 0.99f);
-  glVertex2f(1, 1);
-  glVertex2f(0, 1);
-  glEnd();
+  if (theme::dark()) {
+
+    /* Radial: lighter in the centre, the classic styles' colour at the
+     * edges. A grid of quads with a colour per vertex; the distance is
+     * measured in the window's own proportions, so the falloff is an
+     * ellipse that reaches the edge colour at the middle of each side.
+     */
+    float centre[3], edge[3];
+    theme::modernRadial(centre, edge);
+
+    const int n = 24;
+    auto colourAt = [&](int i, int j) {
+      float dx = 2.0f * i / n - 1.0f;
+      float dy = 2.0f * j / n - 1.0f;
+      float t = sqrtf(dx * dx + dy * dy);
+      if (t > 1.0f) t = 1.0f;
+      t = t * t * (3.0f - 2.0f * t);   // smoothstep
+      glColor3f(centre[0] + (edge[0] - centre[0]) * t,
+                centre[1] + (edge[1] - centre[1]) * t,
+                centre[2] + (edge[2] - centre[2]) * t);
+      glVertex2f((float)i / n, (float)j / n);
+    };
+
+    for (int j = 0; j < n; j++) {
+      glBegin(GL_QUAD_STRIP);
+      for (int i = 0; i <= n; i++) {
+        colourAt(i, j);
+        colourAt(i, j + 1);
+      }
+      glEnd();
+    }
+
+  } else {
+
+    float bottom[3], top[3];
+    theme::modernGradient(bottom, top);
+
+    glBegin(GL_QUADS);
+    glColor3fv(bottom);
+    glVertex2f(0, 0);
+    glVertex2f(1, 0);
+    glColor3fv(top);
+    glVertex2f(1, 1);
+    glVertex2f(0, 1);
+    glEnd();
+  }
 
   glPopAttrib();
 

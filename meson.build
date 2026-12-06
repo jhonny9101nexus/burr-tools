@@ -170,6 +170,7 @@ gui_src = [
   'src/gui/separator.cpp',
   'src/gui/solveprogresscache.cpp',
   'src/gui/statusline.cpp',
+  'src/gui/theme.cpp',
   'src/gui/statuswindow.cpp',
   'src/gui/filechooser.cpp',
   'src/gui/stlexport.cpp',

@@ -32,6 +32,7 @@
 #define GL_SILENCE_DEPRECATION 1
 #include <FL/Fl.H>
 #include <FL/fl_draw.H>
+#include "theme.h"
 #pragma GCC diagnostic pop
 
 /* draw a blocklist */
@@ -202,7 +203,7 @@ void SelectableTextList::blockDraw(unsigned int block, int x, int y) {
   fl_draw(txt, x+4, y+h-2-fl_descent());
 
   /* if this block is selected draw a black-white border around it */
-  if (block == getSelection() && active()) {
+  if (block == getSelection() && active() && !theme::drawSelectedBlock(x, y, w, h)) {
     fl_color(0, 0, 0);
     fl_rect(x, y, w, h);
     fl_color(255, 255, 255);

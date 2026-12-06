@@ -23,6 +23,7 @@
 
 #include "../lib/problem.h"
 #include "../lib/voxel.h"
+#include "theme.h"
 
 ResultViewer_c::ResultViewer_c(int x, int y, int w, int h) : Fl_Box(0, 0, 10, 10), layoutable_c(x, y, w, h), puzzle(0) {
   bg = color();
@@ -39,7 +40,7 @@ void ResultViewer_c::draw(void) {
   if (!puzzle || !puzzle->resultValid()) {
     label("Sin resultado");
     color(bg);
-    labelcolor(fl_rgb_color(255, 0, 0));
+    labelcolor(theme::stateWarning());
   } else {
     static char txt[120];
 

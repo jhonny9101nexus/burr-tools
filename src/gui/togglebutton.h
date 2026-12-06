@@ -24,6 +24,7 @@
 #include "Layouter.h"
 
 #include <FL/Fl_Button.H>
+#include "theme.h"
 
 /* this is a button that toggles between a pressed and a released
  * state by clicking with the mouse onto it
@@ -48,8 +49,8 @@ class LToggleButton_c : public Fl_Button, public layoutable_c {
     virtual void getMinSize(int *width, int *height) const {
       *width = 0;
       const_cast<LToggleButton_c*>(this)->measure_label(*width, *height);
-      *width += 4;
-      *height += 4;
+      *width += 4 + 2 * theme::imagePad();
+      *height += 4 + 2 * theme::imagePad();
     }
 };
 

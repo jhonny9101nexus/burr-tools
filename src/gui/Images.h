@@ -24,7 +24,7 @@
 #include <vector>
 #include <memory>
 
-#include <FL/Fl_Pixmap.H>
+#include <FL/Fl_Image.H>
 
 extern const char * TB_Color_Brush_xpm[];
 extern const char * TB_Color_Columns_X_xpm[];
@@ -171,7 +171,7 @@ class pixmapList_c {
 
   private:
 
-    std::vector<std::unique_ptr<Fl_Pixmap>> list;
+    std::vector<std::unique_ptr<Fl_Image>> list;
 
   public:
 
@@ -179,7 +179,11 @@ class pixmapList_c {
 
     ~pixmapList_c(void) = default;
 
-    Fl_Pixmap * get(const char * data[]);
+    /* The icon for an XPM. With the dark theme it sits on a light rounded
+     * plate: most icons are drawn with dark outlines that vanish on a dark
+     * panel.
+     */
+    Fl_Image * get(const char * data[]);
 };
 
 #endif

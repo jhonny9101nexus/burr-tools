@@ -34,6 +34,7 @@
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #define GL_SILENCE_DEPRECATION 1
 #include <FL/Fl.H>
+#include "theme.h"
 #pragma GCC diagnostic pop
 
 class LFl_Line : public Fl_Box, public layoutable_c {
@@ -44,8 +45,8 @@ class LFl_Line : public Fl_Box, public layoutable_c {
 
   public:
 
-  LFl_Line(int x, int y, int w, int h, int thick = 1, Fl_Color col = FL_BLACK) : Fl_Box(0, 0, 0, 0), layoutable_c(x, y, w, h), thickness(thick) {
-    color(col);
+  LFl_Line(int x, int y, int w, int h, int thick = 1) : Fl_Box(0, 0, 0, 0), layoutable_c(x, y, w, h), thickness(thick) {
+    color(theme::tableLine());
     box(FL_FLAT_BOX);
   }
 
@@ -80,7 +81,7 @@ class StatusProgress : public LFl_Double_Window {
       p = new LFl_Progress(0, 1, 1, 1);
       p->minimum(0);
       p->maximum(1);
-      p->selection_color((Fl_Color)4);
+      p->selection_color(theme::progress());
       p->pitch(3);
 
       LFl_Button * btn = new LFl_Button("Cancelar", 0, 2, 1, 1);
@@ -190,7 +191,7 @@ statusWindow_c::statusWindow_c(puzzle_c * p) : LFl_Double_Window(true), puz(p), 
 
     if (s & 1) {
       b = new LFl_Box("", 0, s+head, cols, 1);
-      b->color(fl_rgb_color(150, 150, 150));
+      b->color(theme::stripe());
       b->box(FL_FLAT_BOX);
     }
 

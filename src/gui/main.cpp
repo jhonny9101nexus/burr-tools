@@ -41,6 +41,8 @@
 
 #include "../tools/xml.h"
 #include "../tools/gzstream.h"
+#include "configuration.h"
+#include "theme.h"
 
 /* fl_open_callback() takes a plain function pointer with no user data, so
  * the window it should forward to is reached through this file-scope
@@ -97,6 +99,7 @@ int main(int argc, char ** argv) {
   mainmenu::assertTablesConsistent();
 
   platform::applyLookAndFeel();
+  theme::apply(config.darkTheme(), config.accentColour());
 
   mainWindow_c *ui = new mainWindow_c(new gridType_c());
 

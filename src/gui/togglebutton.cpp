@@ -20,6 +20,7 @@
  */
 
 #include "togglebutton.h"
+#include "theme.h"
 
 static void cb_LToggleButton_stub(Fl_Widget* o, void* /*v*/) { static_cast<LToggleButton_c*>(o)->toggle(); }
 
@@ -28,7 +29,7 @@ LToggleButton_c::LToggleButton_c(int x, int y, int w, int h, Fl_Callback* cb, vo
   callback_para = cb_para;
   para = p;
   Fl_Button::callback(cb_LToggleButton_stub);
-  selection_color(fl_lighter(color()));
+  selection_color(theme::toggleSelection(color()));
   clear_visible_focus();
 }
 

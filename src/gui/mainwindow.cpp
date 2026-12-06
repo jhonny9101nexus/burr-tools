@@ -108,6 +108,7 @@
 #include <climits>
 #include <fstream>
 #include <string>
+#include "theme.h"
 
 /* returns true, if file exists, this is not the
  optimal way to do this. It would be better to open
@@ -4201,7 +4202,7 @@ void mainWindow_c::CreateSolveTab(void) {
     SolvingProgress = new LFl_Progress(0, 11, 1, 1);
     SolvingProgress->tooltip("Progreso de toda la resolución: búsqueda de ensamblajes y desensamblaje cuando está activado");
     SolvingProgress->box(FL_ENGRAVED_BOX);
-    SolvingProgress->selection_color((Fl_Color)4);
+    SolvingProgress->selection_color(theme::progress());
     SolvingProgress->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
     o = new layouter_c(0, 12);

@@ -66,6 +66,10 @@ public:
 
   bool showViewCube(void) const { return i_show_view_cube; }
 
+  /* Read once at startup by theme::apply(); changes apply on restart. */
+  bool darkTheme(void) const { return i_theme_idx == 1; }
+  int accentColour(void) const { return i_accent_idx; }
+
   int windowPosX(void) { return i_window_pos_x; }
   int windowPosY(void) { return i_window_pos_y; }
   int windowPosW(void) { return i_window_pos_w; }
@@ -130,6 +134,8 @@ private:
   std::string i_num_threads_default;
 
   int i_undo_depth_idx; // index into {25,50,100,200}
+  int i_theme_idx;      // 0 light, 1 dark
+  int i_accent_idx;     // theme::accent_e
 
   int i_window_pos_x;
   int i_window_pos_y;
