@@ -27,11 +27,15 @@
 #include "../lib/voxel.h"
 #include "../lib/assembly.h"
 
+#include <algorithm>
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #define GL_SILENCE_DEPRECATION 1
 #include <FL/Fl.H>
 #include <FL/fl_draw.H>
+#include <FL/Fl_Group.H>
+#include <FL/Fl_Tooltip.H>
 #include "theme.h"
 #pragma GCC diagnostic pop
 
@@ -46,6 +50,13 @@ void BlockList::draw() {
   /* we are too small to draw anything return */
   if ((w() <= 0) || (h() <= 0)) return;
 
+  /* the optional fixed header takes the top of the widget, the blocks
+   * scroll in the rest
+   */
+  int top = headerHeight();
+  if (top > h()) top = h();
+  const int listH = h() - top;
+
   /* push our clip area so that we don't paint on the outside */
   fl_push_clip(x(), y(), w(), h());
 
@@ -54,6 +65,11 @@ void BlockList::draw() {
    */
   fl_color(color());
   fl_rectf(x(), y(), w(), h());
+
+  if (top > 0)
+    drawHeader(x(), y(), w(), top);
+
+  fl_push_clip(x(), y()+top, w(), listH);
 
   /* draw all blocks */
   for (unsigned int i = 0; i < blockNumber(); i++) {
@@ -74,8 +90,8 @@ void BlockList::draw() {
     if (hi > maxz) maxz = hi;
 
     /* draw */
-    if (((int)zpos >= (int)shift-(int)hi) && (zpos < shift+h()))
-      blockDraw(i, x()+xpos, y()+zpos-shift);
+    if (((int)zpos >= (int)shift-(int)hi) && ((int)zpos < (int)shift+listH))
+      blockDraw(i, x()+xpos, y()+top+zpos-shift);
 
     xpos += wi;
   }
@@ -83,8 +99,8 @@ void BlockList::draw() {
   /* calculate how many how many pixels we can scroll */
   unsigned int scroll = zpos + maxz;
 
-  if (scroll > (unsigned int)h())
-    scroll -= h();
+  if (scroll > (unsigned int)listH)
+    scroll -= listH;
   else
     scroll = 0;
 
@@ -94,6 +110,7 @@ void BlockList::draw() {
     do_callback(RS_CHANGEDHIGHT);
   }
 
+  fl_pop_clip();
   fl_pop_clip();
 }
 
@@ -113,6 +130,12 @@ int BlockList::handle(int event) {
 
   case FL_PUSH:
     {
+      const int top = headerHeight();
+
+      /* a click on the header selects nothing */
+      if (Fl::event_y() < y() + top)
+        return 1;
+
       /* find out which block has been clicked */
       for (unsigned int i = 0; i < blockNumber(); i++) {
 
@@ -128,7 +151,7 @@ int BlockList::handle(int event) {
         if (hi > maxz) maxz = hi;
 
         if ((Fl::event_x() >= x() + (int)xpos) && (Fl::event_x() <= x() + (int)xpos + (int)wi) &&
-            (Fl::event_y() >= y() + (int)zpos - (int)shift) && (Fl::event_y() <= y() + (int)zpos - (int)shift + (int)maxz)) {
+            (Fl::event_y() >= y() + top + (int)zpos - (int)shift) && (Fl::event_y() <= y() + top + (int)zpos - (int)shift + (int)maxz)) {
 
           /* save the block number and call inherited class */
           current_block = i;
@@ -339,6 +362,230 @@ void PieceSelector::getColor(unsigned int block, unsigned char *r,  unsigned cha
   *r = pieceColorRi(block);
   *g = pieceColorGi(block);
   *b = pieceColorBi(block);
+}
+
+/* ---- Kanel rows ----
+ *
+ * One row per shape: colour square, name, Kanel number, Kanel number of the
+ * mirror and bar length. Shapes that are no standard burr bar show a dash.
+ */
+
+namespace {
+
+const char * const ELLIPSIS = "\xE2\x80\xA6";
+const char * const DASH = "\xE2\x80\x94";
+
+/* word for a piece that is its own mirror, the same as in the status window */
+const char * const SELF_MIRROR = "igual";
+
+const int ROW_PAD = 6;     /* left and right margin of a row */
+const int COL_GAP = 12;    /* gap between two columns */
+
+/* drop the last UTF-8 character of t */
+void dropLastChar(std::string & t) {
+  size_t n = t.size();
+  if (!n) return;
+  n--;
+  while (n > 0 && ((unsigned char)t[n] & 0xC0) == 0x80) n--;
+  t.resize(n);
+}
+
+}
+
+void PieceSelector::refreshKanel(void) {
+  rows = false;
+  kanel.clear();
+
+  if (!kanelRows || !puzzle) return;
+
+  const unsigned int n = puzzle->getNumberOfShapes();
+  kanel.resize(n);
+
+  for (unsigned int i = 0; i < n; i++) {
+    kanel[i] = kanelClassify(puzzle->getShape(i));
+    if (kanel[i].applicable) rows = true;
+  }
+}
+
+int PieceSelector::rowHeight(void) {
+  fl_font(labelfont(), labelsize());
+  return fl_height() + 4;   /* as high as a block */
+}
+
+/* the column positions of a row starting at x with width w; the number
+ * columns are right aligned, so for them the right edge is returned
+ */
+void PieceSelector::columns(int x, int w, int * nameX, int * nameR, int * kanelR, int * mirrorR, int * lengthR) {
+  fl_font(labelfont(), labelsize());
+
+  const int numW = (int)std::max(fl_width("K\xC3\xA4nel"), fl_width("8888"));
+  const int mirW = (int)std::max(std::max(fl_width("Espejo"), fl_width(SELF_MIRROR)), fl_width("8888"));
+  const int lenW = (int)std::max(fl_width("Long."), fl_width("88"));
+
+  *lengthR = x + w - ROW_PAD;
+  *mirrorR = *lengthR - lenW - COL_GAP;
+  *kanelR = *mirrorR - mirW - COL_GAP;
+  *nameR = *kanelR - numW - COL_GAP;
+  *nameX = x + ROW_PAD + rowHeight() - 8 + 6;   /* after the colour square */
+}
+
+/* the name of the shape cut to maxw pixels, returns true, if it was cut */
+bool PieceSelector::rowName(unsigned int block, int maxw, std::string * shown) {
+  char txt[200];
+  getText(block, txt);
+
+  fl_font(labelfont(), labelsize());
+  *shown = txt;
+  if (fl_width(txt) <= maxw) return false;
+
+  while (!shown->empty() && fl_width((*shown + ELLIPSIS).c_str()) > maxw)
+    dropLastChar(*shown);
+  *shown += ELLIPSIS;
+  return true;
+}
+
+int PieceSelector::headerHeight(void) {
+  return rows ? rowHeight() : 0;
+}
+
+void PieceSelector::drawHeader(int x, int y, int w, int h) {
+  int nameX, nameR, kanelR, mirrorR, lengthR;
+  columns(x, w, &nameX, &nameR, &kanelR, &mirrorR, &lengthR);
+
+  fl_font(labelfont(), labelsize());
+  Fl_Color c = theme::secondaryText(FL_FOREGROUND_COLOR);
+  fl_color(active() ? c : fl_inactive(c));
+
+  const int base = y + h - 3 - fl_descent();
+  fl_draw("Forma", nameX, base);
+  fl_draw("K\xC3\xA4nel", kanelR - (int)fl_width("K\xC3\xA4nel"), base);
+  fl_draw("Espejo", mirrorR - (int)fl_width("Espejo"), base);
+  fl_draw("Long.", lengthR - (int)fl_width("Long."), base);
+
+  fl_color(theme::tableLine());
+  fl_xyline(x, y + h - 1, x + w - 1);
+}
+
+void PieceSelector::blockSize(unsigned int block, unsigned int *w, unsigned int *h) {
+  if (!rows) {
+    SelectableTextList::blockSize(block, w, h);
+    return;
+  }
+
+  /* a row takes the whole width, so every shape starts a new line */
+  *w = this->w() > 0 ? this->w() : 1;
+  *h = rowHeight();
+}
+
+void PieceSelector::blockDraw(unsigned int block, int x, int y) {
+  if (!rows) {
+    SelectableTextList::blockDraw(block, x, y);
+    return;
+  }
+
+  const int w = this->w();
+  const int h = rowHeight();
+
+  int nameX, nameR, kanelR, mirrorR, lengthR;
+  columns(x, w, &nameX, &nameR, &kanelR, &mirrorR, &lengthR);
+
+  /* colour square, grey when deactivated as the blocks */
+  unsigned char r, g, b;
+  getColor(block, &r, &g, &b);
+  if (!active()) {
+    int gray = (3*r + 6*g + b) / 10;
+    r = g = b = gray;
+  }
+  const int sq = h - 8;
+  fl_rectf(x + ROW_PAD, y + 4, sq, sq, r, g, b);
+  fl_color(theme::tableLine());
+  fl_rect(x + ROW_PAD, y + 4, sq, sq);
+
+  fl_font(labelfont(), labelsize());
+  const int base = y + h - 3 - fl_descent();
+  const Fl_Color text = active() ? FL_FOREGROUND_COLOR : fl_inactive(FL_FOREGROUND_COLOR);
+  const Fl_Color dash = active() ? theme::hintText() : fl_inactive(theme::hintText());
+
+  std::string name;
+  rowName(block, nameR - nameX, &name);
+  fl_color(text);
+  fl_draw(name.c_str(), nameX, base);
+
+  auto right = [&](const char * s, int r) { fl_draw(s, r - (int)fl_width(s), base); };
+
+  if (block < kanel.size() && kanel[block].applicable) {
+    const kanelInfo_t & k = kanel[block];
+    char num[20];
+    snprintf(num, sizeof(num), "%i", k.kanel);
+    right(num, kanelR);
+    if (k.selfMirror) {
+      right(SELF_MIRROR, mirrorR);
+    } else {
+      snprintf(num, sizeof(num), "%i", k.mirror);
+      right(num, mirrorR);
+    }
+    snprintf(num, sizeof(num), "%i", k.length);
+    right(num, lengthR);
+  } else {
+    fl_color(dash);
+    right(DASH, kanelR);
+    right(DASH, mirrorR);
+    right(DASH, lengthR);
+  }
+
+  /* the selected row gets the same frame as a selected block */
+  if (block == getSelection() && active() && !theme::drawSelectedBlock(x, y, w, h)) {
+    fl_color(0, 0, 0);
+    fl_rect(x, y, w, h);
+    fl_color(255, 255, 255);
+    fl_rect(x+1, y+1, w-2, h-2);
+    fl_color(0, 0, 0);
+    fl_rect(x+2, y+2, w-4, h-4);
+  }
+}
+
+void PieceSelector::draw(void) {
+  refreshKanel();
+  SelectableTextList::draw();
+}
+
+int PieceSelector::handle(int event) {
+
+  if (event == FL_PUSH)
+    refreshKanel();
+
+  /* in row mode a cut name shows in full as tooltip of its row, elsewhere
+   * the normal tooltip of the list applies
+   */
+  if (rows && (event == FL_ENTER || event == FL_MOVE)) {
+
+    const int top = headerHeight();
+    const int h = rowHeight();
+    const int my = Fl::event_y() - y() - top + (int)getShift();
+    const unsigned int row = (Fl::event_y() >= y() + top && my >= 0) ? (unsigned int)(my / h) : (unsigned int)-1;
+
+    int nameX, nameR, kanelR, mirrorR, lengthR;
+    columns(x(), w(), &nameX, &nameR, &kanelR, &mirrorR, &lengthR);
+
+    std::string shown;
+    if (row < blockNumber() && rowName(row, nameR - nameX, &shown)) {
+      char txt[200];
+      getText(row, txt);
+      if (tips[tipBuf] != txt) {
+        tipBuf = 1 - tipBuf;
+        tips[tipBuf] = txt;
+      }
+      Fl_Tooltip::enter_area(this, x(), y() + top + (int)(row * h) - (int)getShift(), w(), h, tips[tipBuf].c_str());
+    } else {
+      const char * def = nullptr;
+      for (Fl_Widget * p = this; p && !def; p = p->parent())
+        def = p->tooltip();
+      Fl_Tooltip::enter_area(this, x(), y(), w(), this->h(), def);
+    }
+    return 1;
+  }
+
+  return SelectableTextList::handle(event);
 }
 
 void ProblemSelector::setPuzzle(const puzzle_c *pz) {
@@ -788,6 +1035,7 @@ void ColorConstraintsEdit::draw(void) {
     do_callback(RS_CHANGEDHIGHT);
   }
 
+  fl_pop_clip();
   fl_pop_clip();
 }
 

@@ -2177,6 +2177,10 @@ void mainWindow_c::changeShape(unsigned int nr) {
   for (unsigned int i = 0; i < puzzle->getNumberOfProblems(); i++)
     if (puzzle->getProblem(i)->usesShape(nr))
       puzzle->getProblem(i)->removeAllSolutions();
+
+  /* the Kanel rows of the shape lists depend on the voxels */
+  PcSel->redraw();
+  shapeAssignmentSelector->redraw();
 }
 
 void mainWindow_c::changeProblem(unsigned int nr) {
@@ -3715,6 +3719,8 @@ void mainWindow_c::CreateShapeTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 0);
+    /* Formas: more room for the Kanel rows, taken from Colores */
+    group->weight(0, 3);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, "Formas", false);
@@ -3746,6 +3752,7 @@ void mainWindow_c::CreateShapeTab(void) {
     (new LFl_Box(0, 2))->setMinimumSize(0, SZ_GAP);
 
     PcSel = new PieceSelector(0, 0, 200, 200, puzzle.get());
+    PcSel->showKanelRows(true);
     LBlockListGroup_c * selGroup = new LBlockListGroup_c(0, 3, 1, 1, PcSel);
     selGroup->callback(cb_PcSel_stub, this);
     selGroup->tooltip("Selecciona la forma que quieres editar");
@@ -3756,6 +3763,8 @@ void mainWindow_c::CreateShapeTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 1);
+    /* Editar: keeps the third of the spare height it had before */
+    group->weight(0, 2);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, "Editar", true);
@@ -3850,6 +3859,8 @@ void mainWindow_c::CreateShapeTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 2);
+    /* Colores: usually only holds the default colour */
+    group->weight(0, 1);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, "Colores", true);
@@ -3899,6 +3910,7 @@ void mainWindow_c::CreateProblemTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 0);
+    group->weight(0, 2);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, "Problemas", false);
@@ -3937,6 +3949,8 @@ void mainWindow_c::CreateProblemTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 1);
+    /* Asignación de piezas: more room for the Kanel rows, taken from the colour zones */
+    group->weight(0, 4);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, "Asignación de piezas", true);
@@ -3956,6 +3970,7 @@ void mainWindow_c::CreateProblemTab(void) {
     (new LFl_Box(0, 2))->setMinimumSize(0, SZ_GAP);
 
     shapeAssignmentSelector = new PieceSelector(0, 0, 100, 100, puzzle.get());
+    shapeAssignmentSelector->showKanelRows(true);
     LBlockListGroup_c * shapeGroup = new LBlockListGroup_c(0, 3, 1, 1, shapeAssignmentSelector);
     shapeGroup->callback(cb_ShapeSel_stub, this);
     shapeGroup->tooltip("Selecciona una forma para definirla como resultado o añadirla/quitarla del problema");
@@ -3966,6 +3981,7 @@ void mainWindow_c::CreateProblemTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 2);
+    group->weight(0, 2);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, 0, true);
@@ -4014,6 +4030,7 @@ void mainWindow_c::CreateProblemTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 3);
+    group->weight(0, 1);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, "Asignación de colores", true);
@@ -4029,6 +4046,7 @@ void mainWindow_c::CreateProblemTab(void) {
 
   {
     layouter_c * group = new layouter_c(0, 4);
+    group->weight(0, 1);
     group->box(FL_FLAT_BOX);
 
     new LSeparator_c(0, 0, 1, 1, 0, true);

@@ -341,7 +341,7 @@ statusWindow_c::statusWindow_c(puzzle_c * p) : LFl_Double_Window(true), puz(p), 
 
       if (k.applicable) {
         if (k.selfMirror)
-          snprintf(tmp, 200, "%i", k.kanel);
+          snprintf(tmp, 200, "%i (espejo: igual)", k.kanel);
         else
           snprintf(tmp, 200, "%i (espejo: %i)", k.kanel, k.mirror);
         b = new LFl_Box("", col, s+head);

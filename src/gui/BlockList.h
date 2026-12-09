@@ -22,7 +22,9 @@
 #define __BLOCKLIST_H__
 
 #include "../lib/bt_assert.h"
+#include "../lib/kanel.h"
 
+#include <string>
 #include <vector>
 
 #define GL_SILENCE_DEPRECATION 1
@@ -70,6 +72,20 @@ protected:
    * number in the w and h variables
    */
   virtual void blockSize(unsigned int block, unsigned int *w, unsigned int *h) = 0;
+
+  /**
+   * height of a fixed header above the blocks, it does not scroll with
+   * them. 0, the default, means no header
+   */
+  virtual int headerHeight(void) { return 0; }
+
+  /**
+   * draw the header into the given area, only called when headerHeight() > 0
+   */
+  virtual void drawHeader(int /*x*/, int /*y*/, int /*w*/, int /*h*/) {}
+
+  /** the number of pixels the blocks are currently scrolled up */
+  unsigned int getShift(void) const { return shift; }
 
   /**
    * these are functions that can be filled with actions, when the given block is
@@ -245,6 +261,11 @@ public:
  * there are 2 reasons for the callback: user clicked and changed the selection
  * and the hight changed. This second callback is there to allow the application
  * to adjust the scrollbar connected with this widget
+ *
+ * With showKanelRows(true) the list turns into one row per shape with the
+ * Kanel number, the Kanel number of the mirror and the bar length, as soon
+ * as at least one shape is a standard burr bar. Otherwise, and always when
+ * the option is off, the shapes are shown as coloured blocks.
  */
 class PieceSelector : public SelectableTextList {
 
@@ -252,14 +273,46 @@ private:
 
   puzzle_c * puzzle;
 
+  /* row mode allowed at all (only the main window lists) */
+  bool kanelRows = false;
+
+  /* row mode active, and the classification of every shape; both are
+   * refreshed at the start of each draw and click
+   */
+  bool rows = false;
+  std::vector<kanelInfo_t> kanel;
+
+  /* the full names for the tooltip of a cut name; two buffers, because
+   * FLTK only notices a new tooltip when the text pointer changes
+   */
+  std::string tips[2];
+  int tipBuf = 0;
+
+  void refreshKanel(void);
+  int rowHeight(void);
+  void columns(int x, int w, int * nameX, int * nameR, int * kanelR, int * mirrorR, int * lengthR);
+  bool rowName(unsigned int block, int maxw, std::string * shown);
+
 public:
 
   PieceSelector(int x, int y, int w, int h, puzzle_c * p) : SelectableTextList(x, y, w, h), puzzle(p) { bt_assert(p); }
 
   void setPuzzle(puzzle_c *pz);
+  void showKanelRows(bool on) { kanelRows = on; redraw(); }
+
   virtual unsigned int blockNumber(void);
   virtual void getText(unsigned int block, char * text);
   virtual void getColor(unsigned int block, unsigned char *r,  unsigned char *g, unsigned char *b);
+
+  void draw(void) override;
+  int handle(int event) override;
+
+protected:
+
+  void blockDraw(unsigned int block, int x, int y) override;
+  void blockSize(unsigned int block, unsigned int *w, unsigned int *h) override;
+  int headerHeight(void) override;
+  void drawHeader(int x, int y, int w, int h) override;
 };
 
 /**
