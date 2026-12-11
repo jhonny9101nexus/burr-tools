@@ -65,6 +65,14 @@ static std::string local_config_file_name(void) {
   return homedir() + ".burrtools.rc";
 }
 
+std::string paletteFileName(void) {
+  return local_config_file_name() + ".paletas";
+}
+
+std::string recentColorsFileName(void) {
+  return local_config_file_name() + ".recientes";
+}
+
 static FILE *create_local_config_file(void) {
 
   return fopen(local_config_file_name().c_str(), "w");

@@ -67,6 +67,7 @@ namespace mainmenu {
  */
 void cb_Undo_stub(Fl_Widget*, void*);
 void cb_Redo_stub(Fl_Widget*, void*);
+void cb_PieceColors_stub(Fl_Widget*, void*);
 void cb_New_stub(Fl_Widget*, void*);
 void cb_Load_stub(Fl_Widget*, void*);
 void cb_Load_Ps3d_stub(Fl_Widget*, void*);

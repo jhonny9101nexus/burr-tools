@@ -943,6 +943,75 @@ void voxelFrame_c::drawModernBackground(void) const {
   glMatrixMode(GL_MODELVIEW);
 }
 
+/* Dark woods (walnut, wenge) vanish into the dark view. Such a piece gets a
+ * grey silhouette: the back faces drawn as lines, hidden by the piece's
+ * own front faces everywhere but at its outline, so there are no lines between
+ * the cubes. Only in the dark theme and only below 3:1 contrast. The line
+ * takes the piece's alpha, so it fades with it while disassembling. Not in
+ * the image export (cb), whose background is white or transparent. */
+static double outlineLuminance(float r, float g, float b) {
+  auto lin = [](double c) { return c <= 0.03928 ? c/12.92 : pow((c+0.055)/1.055, 2.4); };
+  return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+}
+
+void voxelFrame_c::drawOutline(const shapeInfo * shape) const {
+
+  if (pickx >= 0 || cb || !theme::dark() || !shape->poly || shape->mode != normal || shape->dim)
+    return;
+  if (curStyle == styleEdges)
+    return;
+
+  // the vector export reads the primitives back (feedback mode) onto white
+  // paper: no outline there either
+  GLint renderMode = GL_RENDER;
+  glGetIntegerv(GL_RENDER_MODE, &renderMode);
+  if (renderMode != GL_RENDER)
+    return;
+
+  // the background behind the piece: the centre colour of the modern gradient
+  double bg = curStyle == styleModern ? outlineLuminance(0x1B/255.0f, 0x24/255.0f, 0x30/255.0f) : 0;
+  if (curStyle != styleModern) {
+    unsigned char br, bgc, bb;
+    Fl::get_color(theme::view3D(color()), br, bgc, bb);
+    bg = outlineLuminance(br/255.0f, bgc/255.0f, bb/255.0f);
+  }
+  const double lp = outlineLuminance(shape->r, shape->g, shape->b);
+  const double hi = lp > bg ? lp : bg, lo = lp > bg ? bg : lp;
+  if ((hi + 0.05) / (lo + 0.05) >= 3.0)
+    return;
+
+  const Polyhedron * poly = shape->poly;
+
+  glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT | GL_LINE_BIT | GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+  if (_useLightning) glDisable(GL_LIGHTING);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glDisable(GL_POLYGON_OFFSET_FILL);
+  glEnable(GL_DEPTH_TEST);
+  glDepthFunc(GL_LEQUAL);
+  glEnable(GL_CULL_FACE);
+  glCullFace(GL_FRONT);
+  glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+  glLineWidth(2);
+  glColor4f(0x8E/255.0f, 0x9A/255.0f, 0xA8/255.0f, shape->a);
+
+  for (Polyhedron::const_face_iterator it = poly->fBegin(); it != poly->fEnd(); ++it) {
+    const Face * f = *it;
+    if (f->hole() || (f->_flags & FF_INSIDE_FACE))
+      continue;
+    glBegin(GL_POLYGON);
+    Face::const_edge_circulator e = f->begin();
+    Face::const_edge_circulator sentinel = e;
+    do {
+      glVertex3fv((*e)->dst()->position().getData());
+      ++e;
+    } while (e != sentinel);
+    glEnd();
+  }
+
+  glPopAttrib();
+}
+
 void voxelFrame_c::drawVoxelSpace() {
 
   const bool modern = (curStyle == styleModern);
@@ -1053,8 +1122,10 @@ void voxelFrame_c::drawVoxelSpace() {
 
       if (variable)
         drawVariableVoxels(shape);
-      else
+      else {
         drawShape(shape);
+        drawOutline(shape);
+      }
 
       // the marker should be only active, when only one shape is there
       // otherwise it's drawn for every shape

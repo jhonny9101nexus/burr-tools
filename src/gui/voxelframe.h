@@ -278,6 +278,7 @@ class voxelFrame_c : public Fl_Gl_Window {
     std::vector<colorInfo> palette;
 
     void drawShape(shapeInfo * shape);
+    void drawOutline(const shapeInfo * shape) const;
 
     /* the modern style: its meshes, its see-through variable voxels, its
      * light and its background. None of these do anything in other styles. */

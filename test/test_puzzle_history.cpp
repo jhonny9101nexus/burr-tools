@@ -590,6 +590,25 @@ TEST_CASE("shape weight is captured and restored on undo", "[gui][history]") {
   CHECK(puzzle->getShape(0)->getWeight() == 5);
 }
 
+TEST_CASE("shape display colour is captured and restored on undo", "[gui][history]") {
+  auto puzzle = makePuzzleWithShapes(1);
+  puzzle->getShape(0)->setViewColor(0xB8884A);
+  puzzleHistory_c h;
+  h.reset(puzzle.get());
+
+  puzzle->getShape(0)->setViewColor(0x3A2B25);
+  h.record(puzzle.get(), puzzleHistory_c::AK_ENTITIES_STRUCTURAL, 0);
+  puzzle->getShape(0)->setViewColor(-1);
+  h.record(puzzle.get(), puzzleHistory_c::AK_ENTITIES_STRUCTURAL, 0);
+
+  h.undo(puzzle.get());
+  CHECK(puzzle->getShape(0)->getViewColor() == 0x3A2B25);
+  h.undo(puzzle.get());
+  CHECK(puzzle->getShape(0)->getViewColor() == 0xB8884A);
+  h.redo(puzzle.get());
+  CHECK(puzzle->getShape(0)->getViewColor() == 0x3A2B25);
+}
+
 TEST_CASE("shape name is captured and restored on undo", "[gui][history]") {
   auto puzzle = makePuzzleWithShapes(1);
   puzzle->getShape(0)->setName("Original");

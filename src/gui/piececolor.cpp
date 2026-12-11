@@ -20,7 +20,21 @@
  */
 #include "piececolor.h"
 
+#include "../lib/puzzle.h"
+#include "../lib/voxel.h"
+
 #include <math.h>
+
+static const puzzle_c * colorSource = nullptr;
+
+void setPieceColorSource(const puzzle_c * puz) { colorSource = puz; }
+
+/* the own colour of shape x as 0xRRGGBB, or -1 for the automatic colour */
+static int ownColor(int x) {
+  if (!colorSource || x < 0 || (unsigned int)x >= colorSource->getNumberOfShapes())
+    return -1;
+  return colorSource->getShape((unsigned int)x)->getViewColor();
+}
 
 #define COLS 18
 
@@ -70,6 +84,7 @@ static float jb[JITTERS] = {
 };
 
 float pieceColorR(int x) {
+  { int o = ownColor(x); if (o >= 0) return ((o >> 16) & 0xFF) / 255.0f; }
   if (x < COLS)
     return r[x];
   else
@@ -77,6 +92,7 @@ float pieceColorR(int x) {
 }
 
 float pieceColorG(int x) {
+  { int o = ownColor(x); if (o >= 0) return ((o >> 8) & 0xFF) / 255.0f; }
   if (x < COLS)
     return g[x];
   else
@@ -84,6 +100,7 @@ float pieceColorG(int x) {
 }
 
 float pieceColorB(int x) {
+  { int o = ownColor(x); if (o >= 0) return ((o >> 0) & 0xFF) / 255.0f; }
   if (x < COLS)
     return b[x];
   else
@@ -91,6 +108,7 @@ float pieceColorB(int x) {
 }
 
 unsigned int pieceColorRi(int x) {
+  { int o = ownColor(x); if (o >= 0) return (unsigned int)((o >> 16) & 0xFF); }
   if (x < COLS)
     return (unsigned int)(r[x]*255);
   else
@@ -98,6 +116,7 @@ unsigned int pieceColorRi(int x) {
 }
 
 unsigned int pieceColorGi(int x) {
+  { int o = ownColor(x); if (o >= 0) return (unsigned int)((o >> 8) & 0xFF); }
   if (x < COLS)
     return (unsigned int)(g[x]*255);
   else
@@ -105,6 +124,7 @@ unsigned int pieceColorGi(int x) {
 }
 
 unsigned int pieceColorBi(int x) {
+  { int o = ownColor(x); if (o >= 0) return (unsigned int)((o >> 0) & 0xFF); }
   if (x < COLS)
     return (unsigned int)(b[x]*255);
   else
@@ -157,6 +177,7 @@ static float ramp(float val) {
 }
 
 float pieceColorR(int x, int sub) {
+  if (ownColor(x) >= 0) return pieceColorR(x);
 
   float jitter = jr[getJitter(x, sub)];
   float val = pieceColorR(x);
@@ -165,6 +186,7 @@ float pieceColorR(int x, int sub) {
 }
 
 float pieceColorG(int x, int sub) {
+  if (ownColor(x) >= 0) return pieceColorG(x);
 
   float jitter = jg[getJitter(x, sub)];
   float val = pieceColorG(x);
@@ -173,6 +195,7 @@ float pieceColorG(int x, int sub) {
 }
 
 float pieceColorB(int x, int sub) {
+  if (ownColor(x) >= 0) return pieceColorB(x);
 
   float jitter = jb[getJitter(x, sub)];
   float val = pieceColorB(x);
@@ -181,6 +204,7 @@ float pieceColorB(int x, int sub) {
 }
 
 unsigned int pieceColorRi(int x, int sub) {
+  if (ownColor(x) >= 0) return pieceColorRi(x);
 
   float jitter = jr[getJitter(x, sub)];
   float val = pieceColorR(x);
@@ -189,6 +213,7 @@ unsigned int pieceColorRi(int x, int sub) {
 }
 
 unsigned int pieceColorGi(int x, int sub) {
+  if (ownColor(x) >= 0) return pieceColorGi(x);
 
   float jitter = jg[getJitter(x, sub)];
   float val = pieceColorG(x);
@@ -197,11 +222,20 @@ unsigned int pieceColorGi(int x, int sub) {
 }
 
 unsigned int pieceColorBi(int x, int sub) {
+  if (ownColor(x) >= 0) return pieceColorBi(x);
 
   float jitter = jb[getJitter(x, sub)];
   float val = pieceColorB(x);
 
   return (unsigned int)((val + jitter*0.7*ramp(val))*255);
+}
+
+unsigned int automaticPieceColor(int x) {
+  const puzzle_c * saved = colorSource;
+  colorSource = nullptr;
+  unsigned int c = (pieceColorRi(x) << 16) | (pieceColorGi(x) << 8) | pieceColorBi(x);
+  colorSource = saved;
+  return c;
 }
 
 float darkPieceColor(float f) { return float(f * 0.9); }

@@ -109,7 +109,7 @@ voxel_c::voxel_c(const voxel_c & orig) :
   gt(orig.gt), sx(orig.sx), sy(orig.sy), sz(orig.sz), voxels(orig.voxels), space(orig.space),
   bx1(orig.bx1), bx2(orig.bx2), by1(orig.by1), by2(orig.by2), bz1(orig.bz1), bz2(orig.bz2),
   doRecalc(true), symmetries(symmetryInvalid()), hx(orig.hx), hy(orig.hy), hz(orig.hz),
-  name(orig.name), weight(orig.weight),
+  name(orig.name), weight(orig.weight), viewColor(orig.viewColor),
   BbHsCache(9 * orig.gt->getSymmetries()->getNumTransformationsMirror(), BBHSCACHE_UNINIT) {
 }
 
@@ -117,7 +117,7 @@ voxel_c::voxel_c(const voxel_c * orig) :
   gt(orig->gt), sx(orig->sx), sy(orig->sy), sz(orig->sz), voxels(orig->voxels), space(orig->space),
   bx1(orig->bx1), bx2(orig->bx2), by1(orig->by1), by2(orig->by2), bz1(orig->bz1), bz2(orig->bz2),
   doRecalc(true), symmetries(symmetryInvalid()), hx(orig->hx), hy(orig->hy), hz(orig->hz),
-  name(orig->name), weight(orig->weight),
+  name(orig->name), weight(orig->weight), viewColor(orig->viewColor),
   BbHsCache(9 * orig->gt->getSymmetries()->getNumTransformationsMirror(), BBHSCACHE_UNINIT) {
 }
 
@@ -561,6 +561,7 @@ void voxel_c::copy(const voxel_c * orig) {
   name = "";
 
   weight = orig->weight;
+  viewColor = orig->viewColor;
 }
 
 bool voxel_c::neighbour(unsigned int p, voxel_type val) const {
@@ -672,6 +673,12 @@ void voxel_c::save(xmlWriter_c & xml) const {
   if (name.length())
     xml.newAttrib("name", name);
 
+  if (viewColor >= 0) {
+    char col[8];
+    snprintf(col, sizeof(col), "#%06X", (unsigned int)viewColor);
+    xml.newAttrib("viewcolor", std::string(col));
+  }
+
   // this might allow us to later add another format
   xml.newAttrib("type", 0);
 
@@ -762,6 +769,15 @@ voxel_c::voxel_c(xmlParser_c & pars, const gridType_c * g) : gt(g), hx(0), hy(0)
   szStr = pars.getAttributeValue("weight");
   if (szStr != "")
     weight = atoi(szStr.c_str());
+
+  /* optional display colour, "#RRGGBB"; anything else is ignored */
+  szStr = pars.getAttributeValue("viewcolor");
+  if (szStr.length() == 7 && szStr[0] == '#') {
+    char * end = nullptr;
+    long c = strtol(szStr.c_str() + 1, &end, 16);
+    if (end && *end == '\0')
+      viewColor = (int)c;
+  }
 
   space.assign(voxels, 0);
 

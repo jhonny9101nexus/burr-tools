@@ -144,6 +144,13 @@ protected:
   int weight;
 
   /**
+   * The colour the shape is shown in, 0xRRGGBB, or -1 for the automatic
+   * colour. Purely cosmetic: it is saved with the shape, but the solver and
+   * identicalInBB() never look at it.
+   */
+  int viewColor = -1;
+
+  /**
    * A cache for hotspot and bounding box coordinates of the rotated voxel
    *
    * calculating the hotspot and bounding box can be expensive
@@ -700,6 +707,11 @@ public:
 
   int getWeight(void) const { return weight; } ///< get the weight of this space
   void setWeight(int w) { weight = w; }        ///< set the weight of this space
+
+  /** the colour this shape is shown in as 0xRRGGBB, -1 means automatic */
+  int getViewColor(void) const { return viewColor; }
+  /** set the display colour 0xRRGGBB, -1 removes it. Does not affect the solver */
+  void setViewColor(int c) { viewColor = (c < 0) ? -1 : (c & 0xFFFFFF); }
 
   /**
    * Return if a given coordinate is valid to use.

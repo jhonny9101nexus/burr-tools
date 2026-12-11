@@ -59,6 +59,9 @@
 #include "stlexportsolution.h"
 
 #include "LFl_Tile.h"
+#include "piececolor.h"
+#include "piececolorwindow.h"
+#include "piececolorpicker.h"
 
 #include "../lib/ps3dloader.h"
 #include "../lib/voxel.h"
@@ -270,6 +273,68 @@ void mainWindow_c::cb_NameShape(void) {
       updateInterface();
     }
   }
+}
+
+static void cb_ShapeColor_stub(Fl_Widget* /*o*/, void* v) { ((mainWindow_c*)v)->cb_ShapeColor(); }
+void mainWindow_c::cb_ShapeColor(void) {
+
+  const unsigned int sel = PcSel->getSelection();
+  if (sel >= puzzle->getNumberOfShapes())
+    return;
+
+  voxel_c * v = puzzle->getShape(sel);
+  char title[40];
+  snprintf(title, sizeof(title), "Color de la pieza S%u", sel + 1);
+
+  int colour = v->getViewColor();
+  if (pieceColorPicker_c::pick(title, &colour, true, paletteFileName(), recentColorsFileName())) {
+    v->setViewColor(colour);
+    puzzleHistory->record(puzzle.get(), puzzleHistory_c::AK_ENTITIES_STRUCTURAL, sel);
+    refreshPieceColors();
+    updateInterface();
+  }
+}
+
+void cb_PieceColors_stub(Fl_Widget* /*o*/, void* v) { ((mainWindow_c*)v)->cb_PieceColors(); }
+void mainWindow_c::cb_PieceColors(void) {
+
+  pieceColorWindow_c w(puzzle.get(), [this]() {
+    puzzleHistory->record(puzzle.get(), puzzleHistory_c::AK_ENTITIES_STRUCTURAL, PcSel->getSelection());
+    refreshPieceColors();
+    updateInterface();
+  }, paletteFileName());
+
+  w.show();
+
+  while (w.visible())
+    Fl::wait();
+}
+
+/* the colours of the pieces are copied into the 3D view when a shape,
+ * problem or solution is shown, so show the current one again
+ */
+void mainWindow_c::refreshPieceColors(void) {
+
+  if (TaskSelectionTab->value() == TabPieces) {
+    if (PcSel->getSelection() < puzzle->getNumberOfShapes())
+      View3D->getView()->showSingleShape(puzzle.get(), PcSel->getSelection());
+  } else if (TaskSelectionTab->value() == TabProblems) {
+    if (problemSelector->getSelection() < puzzle->getNumberOfProblems())
+      activateProblem(problemSelector->getSelection());
+  } else if (TaskSelectionTab->value() == TabSolve) {
+    if ((solutionProblem->getSelection() < puzzle->getNumberOfProblems()) &&
+        (SolutionSel->value()-1 < puzzle->getProblem(solutionProblem->getSelection())->getNumberOfSavedSolutions()))
+      activateSolution(solutionProblem->getSelection(), int(SolutionSel->value()-1));
+  }
+
+  PcSel->redraw();
+  shapeAssignmentSelector->redraw();
+  PiecesCountList->redraw();
+  problemResult->redraw();
+  PcVis->redraw();
+  pieceEdit->redraw();
+  View3D->redraw();
+  redraw();
 }
 
 static void cb_WeightInc_stub(Fl_Widget* /*o*/, void* v) { ((mainWindow_c*)v)->cb_WeightChange(1); }
@@ -2327,6 +2392,7 @@ void mainWindow_c::ReplacePuzzle(std::unique_ptr<puzzle_c> NewPuzzle) {
   SolutionAnim->value(0);
 
   puzzle = std::move(NewPuzzle);
+  setPieceColorSource(puzzle.get());
 
   /* Every snapshot belonged to the puzzle just dropped. Problems of the new
    * one are unrelated, and would otherwise be free to collide with an old
@@ -2710,10 +2776,12 @@ void mainWindow_c::updateInterface(void) {
     if (PcSel->getSelection() < puzzle->getNumberOfShapes()) {
       BtnCpyShape->activate();
       BtnRenShape->activate();
+      BtnColShape->activate();
       pieceEdit->activate();
     } else {
       BtnCpyShape->deactivate();
       BtnRenShape->deactivate();
+      BtnColShape->deactivate();
       pieceEdit->deactivate();
     }
 
@@ -3739,13 +3807,16 @@ void mainWindow_c::CreateShapeTab(void) {
     BtnRenShape =   new LFlatButton_c(6, 0, 1, 1, "Rótulo", "Dale un nombre a la forma seleccionada", cb_NameShape_stub, this);
     static_cast<LFlatButton_c*>(BtnRenShape)->weight(1, 0);
     (new LFl_Box(7, 0))->setMinimumSize(SZ_GAP, 0);
-    BtnWeightInc =  new LFlatButton_c(8, 0, 1, 1, "W+", "Aumentar el peso de la forma seleccionada",cb_WeightInc_stub, this);
+    BtnColShape =   new LFlatButton_c(8, 0, 1, 1, "Color", "Elegir el color de la pieza seleccionada", cb_ShapeColor_stub, this);
+    static_cast<LFlatButton_c*>(BtnColShape)->weight(1, 0);
     (new LFl_Box(9, 0))->setMinimumSize(SZ_GAP, 0);
-    BtnWeightDec =  new LFlatButton_c(10, 0, 1, 1, "W-", "Disminuir el peso de la forma seleccionada",cb_WeightDec_stub, this);
+    BtnWeightInc =  new LFlatButton_c(10, 0, 1, 1, "W+", "Aumentar el peso de la forma seleccionada",cb_WeightInc_stub, this);
     (new LFl_Box(11, 0))->setMinimumSize(SZ_GAP, 0);
-    BtnShapeLeft =  new LFlatButton_c(12, 0, 1, 1, "@-14->", "Intercambiar la forma actual con la anterior", cb_ShapeLeft_stub, this);
+    BtnWeightDec =  new LFlatButton_c(12, 0, 1, 1, "W-", "Disminuir el peso de la forma seleccionada",cb_WeightDec_stub, this);
     (new LFl_Box(13, 0))->setMinimumSize(SZ_GAP, 0);
-    BtnShapeRight = new LFlatButton_c(14, 0, 1, 1, "@-16->", "Intercambiar la forma actual con la siguiente", cb_ShapeRight_stub, this);
+    BtnShapeLeft =  new LFlatButton_c(14, 0, 1, 1, "@-14->", "Intercambiar la forma actual con la anterior", cb_ShapeLeft_stub, this);
+    (new LFl_Box(15, 0))->setMinimumSize(SZ_GAP, 0);
+    BtnShapeRight = new LFlatButton_c(16, 0, 1, 1, "@-16->", "Intercambiar la forma actual con la siguiente", cb_ShapeRight_stub, this);
 
     o->end();
 
@@ -3863,7 +3934,7 @@ void mainWindow_c::CreateShapeTab(void) {
     group->weight(0, 1);
     group->box(FL_FLAT_BOX);
 
-    new LSeparator_c(0, 0, 1, 1, "Colores", true);
+    new LSeparator_c(0, 0, 1, 1, "Colores de restricci\xC3\xB3n", true);
 
     layouter_c * o = new layouter_c(0, 1);
 
@@ -4452,6 +4523,8 @@ mainWindow_c::mainWindow_c(gridType_c * gt)
     menuRedoActive(true),
     expertMode(true) {
 
+  setPieceColorSource(puzzle.get());
+
   puzzleHistory->setMaxUndo(config.undoDepth());
   puzzleHistory->reset(puzzle.get());
 
@@ -4521,6 +4594,8 @@ mainWindow_c::mainWindow_c(gridType_c * gt)
 }
 
 mainWindow_c::~mainWindow_c() {
+
+  setPieceColorSource(nullptr);
 
   config.windowPos(x(), y(), w(), h());
 }

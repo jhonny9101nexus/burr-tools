@@ -32,6 +32,18 @@
  * nice colour values
  */
 
+class puzzle_c;
+
+/* the shapes of this puzzle can have a colour of their own (voxel_c::getViewColor).
+ * All functions below return that colour, when the shape has one, and the
+ * automatic colour otherwise. Own colours are never varied by the sub index, so
+ * all copies of a shape look the same.
+ */
+void setPieceColorSource(const puzzle_c * puz);
+
+/* the automatic colour of piece x as 0xRRGGBB, ignoring the own colours of the shapes */
+unsigned int automaticPieceColor(int x);
+
 /* the following 3 functions return the base colour of piece x */
 float pieceColorR(int x);
 float pieceColorG(int x);

@@ -145,4 +145,10 @@ private:
 
 extern configuration_c config;
 
+/** the file with the colour palettes the user saved, next to the configuration file */
+std::string paletteFileName(void);
+
+/** the file with the colours used last, shared by all puzzles */
+std::string recentColorsFileName(void);
+
 #endif

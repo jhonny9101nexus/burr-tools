@@ -4,6 +4,7 @@
 
 #include "lib/gridtype.h"
 #include "lib/problem.h"
+#include "lib/voxel.h"
 #include "lib/puzzle.h"
 #include "tools/gzstream.h"
 #include "tools/xml.h"
@@ -315,6 +316,70 @@ TEST_CASE("puzzle: saving a reloaded puzzle reproduces the same document", "[rou
   REQUIRE(restoredProblem->maxHolesDefined());
   REQUIRE(restoredProblem->getMaxHoles() == 3);
   REQUIRE(restoredProblem->placementAllowed(1, 2));
+}
+
+TEST_CASE("shape: the display colour is saved, loaded, and ignored by the solver", "[roundtrip][viewcolor]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+
+  puzzle_c original(new gridType_c(gridType_c::GT_BRICKS));
+  auto a = bttest::fromLayers(gt, { { "##" } });
+  auto b = bttest::fromLayers(gt, { { "##" } });
+  a->setViewColor(0xB8884A);
+  b->setViewColor(0x3A2B25);
+  const unsigned int ia = original.addShape(original.getGridType()->getVoxel(*a));
+  const unsigned int ib = original.addShape(original.getGridType()->getVoxel(*b));
+  const unsigned int ic = original.addShape(original.getGridType()->getVoxel(*bttest::fromLayers(gt, { { "##" } })));
+
+  SECTION("it survives save and load, and a shape without one stays automatic") {
+    std::ostringstream first;
+    { xmlWriter_c xml(first); original.save(xml); }
+
+    std::istringstream in(first.str());
+    xmlParser_c pars(in);
+    puzzle_c restored(pars);
+
+    CHECK(restored.getShape(ia)->getViewColor() == 0xB8884A);
+    CHECK(restored.getShape(ib)->getViewColor() == 0x3A2B25);
+    CHECK(restored.getShape(ic)->getViewColor() == -1);
+
+    /* and saving the loaded puzzle again gives the same document */
+    std::ostringstream second;
+    { xmlWriter_c xml(second); restored.save(xml); }
+    CHECK(second.str() == first.str());
+  }
+
+  SECTION("a puzzle without any display colour has no new attribute in the file") {
+    puzzle_c plain(new gridType_c(gridType_c::GT_BRICKS));
+    plain.addShape(plain.getGridType()->getVoxel(*bttest::fromLayers(gt, { { "##" } })));
+    std::ostringstream out;
+    { xmlWriter_c xml(out); plain.save(xml); }
+    CHECK(out.str().find("viewcolor") == std::string::npos);
+  }
+
+  SECTION("a malformed colour is ignored") {
+    std::ostringstream first;
+    { xmlWriter_c xml(first); original.save(xml); }
+    std::string doc = first.str();
+    const size_t at = doc.find("#B8884A");
+    REQUIRE(at != std::string::npos);
+    doc.replace(at, 7, "marron");
+
+    std::istringstream in(doc);
+    xmlParser_c pars(in);
+    puzzle_c restored(pars);
+    CHECK(restored.getShape(ia)->getViewColor() == -1);
+    CHECK(restored.getShape(ib)->getViewColor() == 0x3A2B25);
+  }
+
+  SECTION("it does not make equal shapes different") {
+    CHECK(original.getShape(ia)->identicalInBB(original.getShape(ib)));
+    CHECK(original.getShape(ia)->identicalInBB(original.getShape(ic)));
+  }
+
+  SECTION("a copy keeps the colour") {
+    std::unique_ptr<voxel_c> copy(original.getGridType()->getVoxel(*original.getShape(ia)));
+    CHECK(copy->getViewColor() == 0xB8884A);
+  }
 }
 
 TEST_CASE("puzzle: a roundtrip through a gzipped file preserves the puzzle", "[roundtrip][gzstream]") {
