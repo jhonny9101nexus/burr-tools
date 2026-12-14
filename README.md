@@ -77,3 +77,18 @@ Have fun.
 * [Library documentation](https://burr-tools.github.io/burr-tools/) — the
   Doxygen API reference, regenerated from `master` on every push. Run
   `just docs` to build it locally into `gendoc/html`.
+
+## Sobre esta versión
+
+BurrTools JB es una versión modificada de [BurrTools](https://github.com/burr-tools/burr-tools).
+Los autores del BurrTools original aparecen en [AUTHORS](AUTHORS). Se distribuye
+bajo la licencia GPL v3 (ver [COPYING](COPYING)).
+
+Cambios de esta versión (2026):
+
+- Estilo 3D «Moderno».
+- Tema oscuro con color de acento.
+- Columnas Känel en las listas de formas.
+- Colores propios por pieza, con selector y paletas.
+- Interfaz traducida al español.
+- Corrección de desbordamientos de texto.
