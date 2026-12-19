@@ -52,6 +52,7 @@
 #include "buttongroup.h"
 #include "constraintsgroup.h"
 #include "blocklistgroup.h"
+#include "kanelpanel.h"
 #include "vectorexportwindow.h"
 #include "convertwindow.h"
 #include "assmimportwindow.h"
@@ -2385,6 +2386,7 @@ void mainWindow_c::ReplacePuzzle(std::unique_ptr<puzzle_c> NewPuzzle) {
     PiecesCountList->setPuzzle(0);
     PcVis->setPuzzle(0);
   }
+  KanelTab->clear();
   shapeAssignmentSelector->setPuzzle(raw);
   solutionProblem->setPuzzle(raw);
 
@@ -2540,6 +2542,7 @@ void mainWindow_c::activateSolution(unsigned int prob, unsigned int num) {
 
     PcVis->setPuzzle(puzzle->getProblem(prob));
     PcVis->setAssembly(pr->getSavedSolution(num)->getAssembly());
+    KanelTab->setAssembly(*pr, *pr->getSavedSolution(num)->getAssembly());
     AssemblyNumber->show();
     AssemblyNumber->value(pr->getSavedSolution(num)->getAssemblyNumber()+1);
 
@@ -2619,6 +2622,7 @@ void mainWindow_c::activateSolution(unsigned int prob, unsigned int num) {
     MovesInfo->hide();
 
     PcVis->setPuzzle(0);
+    KanelTab->clear();
 
     AssemblyNumber->hide();
     SolutionNumber->hide();
@@ -3331,6 +3335,7 @@ void mainWindow_c::updateInterface(void) {
       BtnExportSolutionSTL->deactivate();
 
       PcVis->setPuzzle(0);
+      KanelTab->clear();
     }
 
 
@@ -4476,6 +4481,9 @@ void mainWindow_c::CreateSolveTab(void) {
     shapeGroup->callback(cb_PcVis_stub, this);
     shapeGroup->tooltip("Cambiar la apariencia de las piezas entre normal, rejilla e invisible");
     shapeGroup->weight(1, 1);
+
+    /* Känel numbers of the shown solution; takes no room while empty */
+    KanelTab = new KanelPanel(0, 14, 1, 1);
 
     group->end();
   }

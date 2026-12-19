@@ -48,6 +48,7 @@ class ColorSelector;
 class ResultViewer_c;
 class PiecesList;
 class PieceVisibility;
+class KanelPanel;
 class ColorConstraintsEdit;
 class ToolTabContainer;
 class ButtonGroup_c;
@@ -149,6 +150,7 @@ class mainWindow_c : public LFl_Double_Window {
   ResultViewer_c * problemResult;
   PiecesList * PiecesCountList;
   PieceVisibility * PcVis;
+  KanelPanel * KanelTab;
   ColorConstraintsEdit * colconstrList;
 
   layouter_c *TabProblems;
