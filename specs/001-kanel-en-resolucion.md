@@ -1,48 +1,64 @@
 # 001 — Känel en la pestaña Resolución
 
-Estado: borrador. Faltan las decisiones de diseño.
+Estado: aprobada (2026-12-19). Pendiente de implementar.
 
 ## Objetivo
 
-Ver el número Känel de las piezas de un problema sin salir de la pestaña Resolución.
+Ver el número Känel de las piezas de la solución que se está mirando sin salir de la
+pestaña Resolución.
 
 ## Situación actual
 
-- El número Känel, el del espejo y la longitud ya se ven en la ventana de estado y en
-  las listas de formas de las pestañas de formas y de problemas.
+- El número Känel, el del espejo y la longitud ya se ven en la ventana de Estado y en las
+  listas de formas de las pestañas de formas y de problemas.
 - En Resolución, las piezas aparecen en la lista de visibilidad (`PieceVisibility`) como
   bloques de color con la etiqueta `S1`, `S1.2`, etc. Un clic cambia cada pieza entre
   normal, rejilla e invisible. Ahí no se ve el número Känel.
 - El cálculo ya existe: `kanelClassify()` en `src/lib/kanel.h`.
+
+## Decisiones
+
+1. **Dónde:** una tabla en el recuadro vacío del fondo de la pestaña Resolución.
+2. **Qué muestra:** solo el número Känel. El espejo y la longitud siguen en la ventana de
+   Estado.
+3. **Orden:** por número Känel.
+4. **Filas:** una por forma, con la cantidad (×N).
+5. **Qué piezas:** solo las de la solución que se está viendo. La tabla cambia al pasar a
+   otra solución.
+6. **Visibilidad:** siempre visible cuando hay barras clasificables; sin casilla.
 
 ## Alcance
 
 - Solo interfaz. No cambia el solucionador, el formato de archivo ni `kanel.cpp`.
 - Sirve para las barras que `kanelClassify()` reconoce (cuadrícula de cubos, sección 2×2,
   longitud par de 6 o más).
+- Las formas que no son barras clasificables no tienen fila.
+- La lista de visibilidad actual se conserva.
 
 ## Criterios de aceptación
 
-1. En un burr de 6 piezas se puede leer el número Känel de cada pieza en Resolución.
-2. El número coincide con el de la ventana de estado.
-3. La longitud acompaña siempre al número, porque Känel no la describe.
-4. En un puzzle sin barras clasificables, la pestaña se ve igual que hoy.
-5. El cambio de visibilidad de las piezas sigue funcionando.
-6. Se lee bien en tema claro y en tema oscuro.
+1. En un burr de 6 piezas, la tabla muestra una fila por cada forma de la solución, con su
+   número Känel y su cantidad.
+2. Las filas van en orden creciente de número Känel.
+3. El número coincide con el de la ventana de Estado.
+4. Una forma usada varias veces aparece una sola vez, con ×N igual al número de copias
+   colocadas en esa solución.
+5. Al cambiar de solución con el deslizador, la tabla se actualiza.
+6. Sin solución seleccionada, o sin barras clasificables, no se ve la tabla y la pestaña
+   queda como hoy.
+7. La lista de visibilidad sigue funcionando.
+8. Se lee bien en tema claro y en tema oscuro, y con la ventana angosta.
 
 ## Pruebas
 
 - `just test-all`.
 - Revisión en pantalla con un burr de 6, un puzzle sin barras y uno con varias copias de
-  una misma forma, en ambos temas y con la ventana angosta.
+  una misma forma, en ambos temas.
 
-## Decisiones de diseño (preguntas)
+## Supuestos confirmados (2026-12-19)
 
-1. **Dónde se muestra:** ¿dentro de cada bloque de la lista de visibilidad, en una tabla
-   aparte debajo de ella o en el texto de ayuda al pasar el ratón?
-2. **Qué datos:** ¿solo Känel y longitud, o también el número del espejo?
-3. **Orden:** ¿las piezas en el orden actual (`S1`, `S2`…) u ordenadas por número Känel?
-4. **Copias:** si una forma se usa varias veces, ¿se repite el número en cada copia o se
-   muestra una sola vez con la cantidad?
-5. **Qué piezas:** ¿todas las del problema o solo las que usa la solución seleccionada?
-6. **Activación:** ¿siempre visible cuando aplica, o con una casilla para ocultarlo?
+- Cada fila lleva además el cuadrado de color y el nombre de la forma (`S3`, o `S3 -
+  nombre`), igual que las listas de formas, para saber de qué pieza es el número.
+- Como la tabla no muestra longitud, dos formas de distinta longitud y el mismo número
+  Känel salen en filas separadas con el mismo número.
+- La tabla comparte con la lista de visibilidad el espacio de abajo de la pestaña.
