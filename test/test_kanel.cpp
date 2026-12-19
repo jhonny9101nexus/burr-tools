@@ -2,8 +2,12 @@
 
 #include "test_helpers.h"
 
+#include "lib/assembly.h"
+#include "lib/bt_assert.h"
 #include "lib/gridtype.h"
 #include "lib/kanel.h"
+#include "lib/problem.h"
+#include "lib/puzzle.h"
 #include "lib/voxel.h"
 
 #include <memory>
@@ -108,3 +112,151 @@ TEST_CASE("kanel: non standard shapes are not applicable", "[kanel]") {
   z->setState(1, 0, 0, voxel_c::VX_EMPTY);
   REQUIRE_FALSE(kanelClassify(z.get()).applicable);
 }
+
+/* ---- kanelRowsOfAssembly: the table of the Resolution tab ---- */
+
+namespace {
+
+/* A puzzle with the given shapes and one problem that uses each shape at most
+ * maxes[i] times. The result is a solid cube, nothing here solves anything. */
+struct RowsFixture {
+  std::unique_ptr<puzzle_c> puzzle;
+  problem_c * problem = nullptr;
+  std::vector<unsigned int> shape;
+};
+
+RowsFixture makeRowsFixture(std::vector<std::unique_ptr<voxel_c>> shapes,
+                            const std::vector<unsigned int> & maxes) {
+  RowsFixture f;
+  f.puzzle = std::make_unique<puzzle_c>(std::make_unique<gridType_c>(gridType_c::GT_BRICKS));
+  const gridType_c & gt = *f.puzzle->getGridType();
+
+  for (auto & s : shapes) f.shape.push_back(f.puzzle->addShape(std::move(s)));
+  unsigned int result = f.puzzle->addShape(makeVoxel(gt, 6, 6, 6));
+
+  f.problem = f.puzzle->getProblem(f.puzzle->addProblem());
+  f.problem->setResultId(result);
+  for (size_t i = 0; i < maxes.size(); i++)
+    f.problem->setShapeMaximum(f.shape[i], maxes[i]);
+  return f;
+}
+
+/* an assembly in which piece p is placed when placed(p) is true */
+template <class F>
+std::unique_ptr<assembly_c> makeAssembly(const RowsFixture & f, F placed) {
+  auto a = std::make_unique<assembly_c>(f.puzzle->getGridType());
+  for (unsigned int p = 0; p < f.problem->getNumberOfPieces(); p++) {
+    if (placed(p)) a->addPlacement(0, 0, 0, 0);
+    else           a->addNonPlacement();
+  }
+  return a;
+}
+
+}
+
+TEST_CASE("kanel rows: one row per shape, with the number of placed pieces", "[kanel][rows]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  std::vector<std::unique_ptr<voxel_c>> shapes;
+  shapes.push_back(stick(gt, 990));
+  shapes.push_back(stick(gt, 512));
+  RowsFixture f = makeRowsFixture(std::move(shapes), { 3, 1 });
+  REQUIRE(f.problem->getNumberOfPieces() == 4);
+
+  auto a = makeAssembly(f, [](unsigned int) { return true; });
+  std::vector<kanelRow_t> rows = kanelRowsOfAssembly(*f.problem, *a);
+
+  REQUIRE(rows.size() == 2);
+  /* sorted by Kanel number, not by shape id: 512 comes before 990 */
+  REQUIRE(rows[0].kanel == kanelFromMask(512-1));
+  REQUIRE(rows[0].shape == f.shape[1]);
+  REQUIRE(rows[0].count == 1);
+  REQUIRE(rows[1].kanel == kanelFromMask(990-1));
+  REQUIRE(rows[1].shape == f.shape[0]);
+  REQUIRE(rows[1].count == 3);
+}
+
+TEST_CASE("kanel rows: pieces that are not placed are not counted", "[kanel][rows]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  std::vector<std::unique_ptr<voxel_c>> shapes;
+  shapes.push_back(stick(gt, 990));
+  shapes.push_back(stick(gt, 512));
+  RowsFixture f = makeRowsFixture(std::move(shapes), { 3, 1 });
+
+  /* only the first piece of the problem is placed */
+  auto a = makeAssembly(f, [](unsigned int p) { return p == 0; });
+  std::vector<kanelRow_t> rows = kanelRowsOfAssembly(*f.problem, *a);
+  REQUIRE(rows.size() == 1);
+  REQUIRE(rows[0].count == 1);
+
+  auto none = makeAssembly(f, [](unsigned int) { return false; });
+  REQUIRE(kanelRowsOfAssembly(*f.problem, *none).empty());
+}
+
+TEST_CASE("kanel rows: shapes that are no burr bar get no row", "[kanel][rows]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto cube = makeVoxel(gt, 3, 3, 3);
+  cube->setAll(voxel_c::VX_FILLED);
+
+  std::vector<std::unique_ptr<voxel_c>> shapes;
+  shapes.push_back(std::move(cube));
+  shapes.push_back(stick(gt, 990));
+  RowsFixture f = makeRowsFixture(std::move(shapes), { 2, 1 });
+
+  auto a = makeAssembly(f, [](unsigned int) { return true; });
+  std::vector<kanelRow_t> rows = kanelRowsOfAssembly(*f.problem, *a);
+  REQUIRE(rows.size() == 1);
+  REQUIRE(rows[0].shape == f.shape[1]);
+
+  /* a problem of no bars at all gives no table */
+  std::vector<std::unique_ptr<voxel_c>> only;
+  only.push_back(makeVoxel(gt, 2, 2, 2));
+  only[0]->setAll(voxel_c::VX_FILLED);
+  RowsFixture g = makeRowsFixture(std::move(only), { 2 });
+  auto b = makeAssembly(g, [](unsigned int) { return true; });
+  REQUIRE(kanelRowsOfAssembly(*g.problem, *b).empty());
+}
+
+TEST_CASE("kanel rows: equal numbers of different lengths stay separate rows, ordered by shape", "[kanel][rows]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  std::vector<std::unique_ptr<voxel_c>> shapes;
+  shapes.push_back(stick(gt, 990, 8));
+  shapes.push_back(stick(gt, 990, 6));
+  RowsFixture f = makeRowsFixture(std::move(shapes), { 1, 2 });
+
+  auto a = makeAssembly(f, [](unsigned int) { return true; });
+  std::vector<kanelRow_t> rows = kanelRowsOfAssembly(*f.problem, *a);
+
+  REQUIRE(rows.size() == 2);
+  REQUIRE(rows[0].kanel == rows[1].kanel);
+  REQUIRE(rows[0].shape < rows[1].shape);
+  REQUIRE(rows[0].shape == f.shape[0]);
+  REQUIRE(rows[0].count == 1);
+  REQUIRE(rows[1].count == 2);
+}
+
+TEST_CASE("kanel rows: a mirror pair gives two rows", "[kanel][rows]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  std::vector<std::unique_ptr<voxel_c>> shapes;
+  shapes.push_back(stick(gt, 990));
+  shapes.push_back(stick(gt, 956));
+  RowsFixture f = makeRowsFixture(std::move(shapes), { 1, 1 });
+
+  auto a = makeAssembly(f, [](unsigned int) { return true; });
+  std::vector<kanelRow_t> rows = kanelRowsOfAssembly(*f.problem, *a);
+  REQUIRE(rows.size() == 2);
+  REQUIRE(rows[0].kanel == 956);
+  REQUIRE(rows[1].kanel == 990);
+}
+
+#ifndef NDEBUG
+TEST_CASE("kanel rows: an assembly with a different piece count is rejected in debug builds", "[kanel][rows]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  std::vector<std::unique_ptr<voxel_c>> shapes;
+  shapes.push_back(stick(gt, 990));
+  RowsFixture f = makeRowsFixture(std::move(shapes), { 2 });
+
+  assembly_c a(f.puzzle->getGridType());
+  a.addPlacement(0, 0, 0, 0);   /* the problem has 2 pieces, the assembly 1 */
+  REQUIRE_THROWS_AS(kanelRowsOfAssembly(*f.problem, a), assert_exception);
+}
+#endif

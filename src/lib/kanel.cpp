@@ -1,9 +1,13 @@
 /* BurrTools -- see kanel.h */
 #include "kanel.h"
 #include "voxel.h"
+#include "assembly.h"
+#include "bt_assert.h"
 #include "gridtype.h"
+#include "problem.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -141,4 +145,31 @@ kanelInfo_t kanelClassify(const voxel_c * v) {
   r.mirror = kanelMirrorFromMask(removed);
   r.selfMirror = (r.kanel == r.mirror);
   return r;
+}
+
+std::vector<kanelRow_t> kanelRowsOfAssembly(const problem_c & pr, const assembly_c & assm) {
+  /* the piece numbers of the problem and of the assembly must agree; in a
+   * release build we still never read past the shorter of the two */
+  bt_assert(pr.getNumberOfPieces() == assm.placementCount());
+  const unsigned int pieces = std::min(pr.getNumberOfPieces(), assm.placementCount());
+
+  /* shape id -> placed pieces */
+  std::map<unsigned int, unsigned int> placed;
+  for (unsigned int p = 0; p < pieces; p++)
+    if (assm.isPlaced(p))
+      placed[pr.getShapeIdOfPart(pr.getPartIdToPieceId(p))]++;
+
+  std::vector<kanelRow_t> rows;
+  for (const auto & s : placed) {
+    /* any piece of the shape will do, they all share one voxel space */
+    unsigned int part = pr.getPartIdForShape(s.first);
+    kanelInfo_t k = kanelClassify(pr.getPartShape(part));
+    if (k.applicable)
+      rows.push_back({ s.first, k.kanel, s.second });
+  }
+
+  std::sort(rows.begin(), rows.end(), [](const kanelRow_t & a, const kanelRow_t & b) {
+    return a.kanel != b.kanel ? a.kanel < b.kanel : a.shape < b.shape;
+  });
+  return rows;
 }
