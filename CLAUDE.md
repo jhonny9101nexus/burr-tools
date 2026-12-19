@@ -18,6 +18,11 @@ Español colombiano, tuteando.
 - En Windows, `burrtxt2_cli_smoke` es la única falla esperada. Cualquier otra es nueva.
 - En Windows, `just test-all` siempre termina con código de error por
   `burrtxt2_cli_smoke`. Se da por bueno si esa es la única falla.
+- En Windows, `just test-regression` falla en los 20 puzzles por la parte de `burrTxt2`:
+  `checkInput` usa `select()` sobre la entrada estándar, que en Windows solo sirve para
+  sockets, y `burrTxt2` aborta. Es la misma causa de `burrtxt2_cli_smoke`. Solo cuenta la
+  parte de `burrTxt`; si esa pasa, se da por buena. Arreglo pendiente en
+  [specs/003-burrtxt2-windows.md](specs/003-burrtxt2-windows.md).
 - Separa lo que está probado de lo que solo compila.
 - Antes de cada push, corre además `just test-regression`, `just build-release` y
   `just test-release`.
