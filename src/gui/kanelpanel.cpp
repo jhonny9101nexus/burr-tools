@@ -1,5 +1,6 @@
 /* BurrTools -- see kanelpanel.h */
 #include "kanelpanel.h"
+#include "LFl_Tile.h"
 
 #include "blocklistgroup.h"
 #include "piececolor.h"
@@ -175,9 +176,13 @@ void KanelPanel::setShown(bool on) {
   /* While the table is there, the block it sits in (the solutions) takes most
    * of the height the window gains, as 3 against 1 for its neighbour. Without
    * the table both blocks keep sharing it equally, as before. */
-  Fl_Group * block = parent();
-  Fl_Group * tab = block ? block->parent() : nullptr;
-  if (tab) {
+  /* find the outermost tile above this panel and the child of it that holds us */
+  Fl_Group * block = nullptr;
+  Fl_Group * tab = nullptr;
+  for (Fl_Group * g = parent(), * below = nullptr; g; below = g, g = g->parent()) {
+    if (dynamic_cast<LFl_Tile *>(g)) { tab = g; block = below; }
+  }
+  if (tab && block) {
     for (int i = 0; i < tab->children(); i++) {
       layoutable_c * l = dynamic_cast<layoutable_c *>(tab->child(i));
       if (l) l->weight(0, on ? (tab->child(i) == block ? 3 : 1) : 0);

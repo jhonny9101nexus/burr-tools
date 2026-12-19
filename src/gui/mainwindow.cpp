@@ -4476,14 +4476,22 @@ void mainWindow_c::CreateSolveTab(void) {
 
     (new LFl_Box(0, 12))->setMinimumSize(0, SZ_GAP);
 
+    /* own tile, so the border between the visibility list and the Känel
+     * table can be dragged like the other borders of this tab */
+    LFl_Tile * listTile = new LFl_Tile(0, 13, 1, 1);
+    listTile->pitch(SZ_GAP);
+    listTile->weight(1, 1);
+
     PcVis = new PieceVisibility(0, 0, 100, 100);
-    LBlockListGroup_c * shapeGroup = new LBlockListGroup_c(0, 13, 1, 1, PcVis);
+    LBlockListGroup_c * shapeGroup = new LBlockListGroup_c(0, 0, 1, 1, PcVis);
     shapeGroup->callback(cb_PcVis_stub, this);
     shapeGroup->tooltip("Cambiar la apariencia de las piezas entre normal, rejilla e invisible");
     shapeGroup->weight(1, 1);
 
     /* Känel numbers of the shown solution; takes no room while empty */
-    KanelTab = new KanelPanel(0, 14, 1, 1);
+    KanelTab = new KanelPanel(0, 1, 1, 1);
+
+    listTile->end();
 
     group->end();
   }
