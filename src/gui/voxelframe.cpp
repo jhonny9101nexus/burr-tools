@@ -23,6 +23,7 @@
 #include "viewcube.h"
 
 #include "piececolor.h"
+#include "kanellabel.h"
 #include "configuration.h"
 #include "grideditor.h"
 #include "platform.h"
@@ -77,6 +78,10 @@ voxelFrame_c::voxelFrame_c(int x,int y,int w,int h) :
   int style = config.renderStyle();
   if (style >= styleVoxel && style <= styleModern)
     curStyle = (renderStyle)style;
+
+  /* temporary, until the checkbox of the Resolucion tab exists */
+  if (getenv("BURRTOOLS_SHOW_KANEL"))
+    showKanel = true;
 
   Fl::use_high_res_GL(1);
   if (config.rotationMethod() == 0)
@@ -1125,6 +1130,8 @@ void voxelFrame_c::drawVoxelSpace() {
       else {
         drawShape(shape);
         drawOutline(shape);
+        if (overlays)
+          drawKanelLabel(shape);
       }
 
       // the marker should be only active, when only one shape is there
@@ -1256,6 +1263,62 @@ void voxelFrame_c::drawVoxelSpace() {
 
   if (previewHintKind != 0)
     drawPreviewHint();
+}
+
+/* The Kanel number on the end face of a bar, drawn in the entry's own voxel space,
+ * so it moves with the piece wherever the transformation chain of drawVoxelSpace()
+ * puts it, disassembly animation included. Only drawn for what is on the screen: a
+ * vector export (gl2ps records in feedback mode) and picking (selection mode) skip it. */
+void voxelFrame_c::drawKanelLabel(const shapeInfo * s) const {
+
+  if (!showKanel || !s->hasLabel || !s->shape || s->mode != normal || s->a <= 0)
+    return;
+
+  GLint renderMode;
+  glGetIntegerv(GL_RENDER_MODE, &renderMode);
+  if (renderMode != GL_RENDER)
+    return;
+
+  const kanelLabel_t & k = s->labelPos;
+
+  float read[3] = { 0, 0, 0 }, up[3] = { 0, 0, 0 }, out[3] = { 0, 0, 0 };
+  read[k.readAxis] = (float)k.readSign;
+  up[k.upAxis]     = (float)k.upSign;
+  out[k.axis]      = k.endHigh ? 1.0f : -1.0f;
+
+  /* the label fills 70 % of the 2 x 2 face; its own box is 1 x 1 */
+  const float size = 0.7f * 2.0f;
+  const float m[16] = {
+    read[0]*size, read[1]*size, read[2]*size, 0,
+    up[0]*size,   up[1]*size,   up[2]*size,   0,
+    out[0],       out[1],       out[2],       0,
+    k.centre[0],  k.centre[1],  k.centre[2],  1
+  };
+
+  /* light on a dark piece and dark on a light one, judged on the colour the face
+   * really has: lighter for a dimmed piece */
+  float c[3] = { lightPieceColor(s->r), lightPieceColor(s->g), lightPieceColor(s->b) };
+  if (s->dim)
+    for (float & v : c)
+      v = 1 - (1 - v) * 0.2f;
+  const float ink = kanelLabelIsLight(c[0], c[1], c[2]) ? 0.95f : 0.08f;
+
+  glPushMatrix();
+  glMultMatrixf(m);
+  kanelLabelDraw(s->labelNumber, ink, ink, ink, s->a);
+  glPopMatrix();
+}
+
+void voxelFrame_c::setSpaceKanel(unsigned int nr, int number) {
+  shapeInfo & s = shapes[nr];
+  s.labelPos = kanelLabelPlacement(s.shape);
+  s.hasLabel = s.labelPos.applicable && number > 0;
+  s.labelNumber = number;
+}
+
+void voxelFrame_c::setShowKanel(bool on) {
+  showKanel = on;
+  redraw();
 }
 
 static void drawPreviewArrowHead(const float tip[3], const float dir[3], const float side[3], float size) {
@@ -1851,9 +1914,16 @@ void voxelFrame_c::showAssembly(const problem_c * puz, unsigned int solNum) {
 
           voxel_c * vx = puz->getPuzzle().getGridType()->getVoxel(puz->getPartShape(p));
 
+          /* the number of the shape, taken before the piece is turned: a piece that
+           * comes out mirrored still gets the number of its table row */
+          const kanelInfo_t kanel = kanelClassify(vx);
+
           bt_assert2(vx->transform(assm->getTransformation(piece)));
 
           num = addSpace(vx);
+
+          if (kanel.applicable)
+            setSpaceKanel(num, kanel.kanel);
 
           setSpacePosition(num, assm->getX(piece), assm->getY(piece), assm->getZ(piece), 1);
 

@@ -23,6 +23,8 @@
 
 #include "BlockList.h"
 
+#include "../lib/kanel.h"
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #define GL_SILENCE_DEPRECATION 1
@@ -124,6 +126,11 @@ class voxelFrame_c : public Fl_Gl_Window {
      */
     void setMarker(int x1, int y1, int x2, int y2, int z, int markerType);
     void hideMarker(void);
+
+    /* write the Kanel number on the end face of every bar that has one; only the
+     * pieces of a shown assembly carry a number, see showAssembly() */
+    void setShowKanel(bool on);
+    bool getShowKanel(void) const { return showKanel; }
 
     void useLightning(bool val) {
       _useLightning = val;
@@ -254,6 +261,13 @@ class voxelFrame_c : public Fl_Gl_Window {
       std::shared_ptr<Polyhedron> polyVar;
       GLuint list = 0;  // the display list for this shape 0 means no list defined
 
+      /* the Kanel number written on one end of the bar, and where and how it
+       * goes in the entry's own voxel space. Drawn after the shape and not part
+       * of its display list, so the checkbox needs no list to be rebuilt. */
+      bool hasLabel = false;
+      int labelNumber = 0;
+      kanelLabel_t labelPos = {};
+
       /* The entry's own geometry bounds, in its local drawing units, before the
        * position, scale and centring transforms drawVoxelSpace() applies: a voxel
        * shape spans [0, calculateSize()], a mesh its vertices' bounding box. This
@@ -279,6 +293,12 @@ class voxelFrame_c : public Fl_Gl_Window {
 
     void drawShape(shapeInfo * shape);
     void drawOutline(const shapeInfo * shape) const;
+    void drawKanelLabel(const shapeInfo * shape) const;
+
+    /* give entry nr the Kanel number `number` on the end face the placement of its
+     * (already transformed) voxel space says; no effect on a shape that is no bar */
+    void setSpaceKanel(unsigned int nr, int number);
+    bool showKanel = false;
 
     /* the modern style: its meshes, its see-through variable voxels, its
      * light and its background. None of these do anything in other styles. */

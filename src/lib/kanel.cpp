@@ -180,7 +180,7 @@ kanelInfo_t kanelClassify(const voxel_c * v) {
 }
 
 kanelLabel_t kanelLabelPlacement(const voxel_c * v) {
-  kanelLabel_t r = { false, 0, 0, false, 0, 0, 0, 0 };
+  kanelLabel_t r = { false, 0, 0, false, 0, 0, 0, 0, { 0, 0, 0 } };
 
   bar_t b;
   if (!extractBar(v, b))
@@ -246,6 +246,11 @@ kanelLabel_t kanelLabelPlacement(const voxel_c * v) {
   r.kanel = 1 + (int)bestMask;
   r.axis = nAxis;
   r.endHigh = (nSign > 0);
+  /* the middle of the 2 x 2 end face: one cell in from the bar's edge on the two
+   * short sides, and on the long side the end of the bar */
+  r.centre[b.a]  = (float)(b.lo[b.a] + (r.endHigh ? b.L : 0));
+  r.centre[b.ay] = (float)(b.lo[b.ay] + 1);
+  r.centre[b.az] = (float)(b.lo[b.az] + 1);
   return r;
 }
 

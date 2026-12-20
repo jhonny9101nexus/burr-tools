@@ -317,6 +317,10 @@ TEST_CASE("kanel label: an unrotated bar matches puzzlecad", "[kanel][label]") {
         REQUIRE_FALSE(p.endHigh);
         REQUIRE(p.upAxis == (axis+2)%3);   REQUIRE(p.upSign == 1);
         REQUIRE(p.readAxis == (axis+1)%3); REQUIRE(p.readSign == -1);
+        /* the face in the middle of the low end of a bar that starts at the origin */
+        float c[3] = { 1, 1, 1 };
+        c[axis] = 0;
+        for (int i = 0; i < 3; i++) REQUIRE(p.centre[i] == c[i]);
       }
 }
 
@@ -349,6 +353,31 @@ TEST_CASE("kanel label: it follows the bar through every orientation", "[kanel][
         REQUIRE(ext[p.axis] == L);
 
         REQUIRE(maskInLabelFrame(*v, p, L) == (unsigned int)(p.kanel - 1));
+
+        /* the centre is the middle of the end face: on the end of the bar along the
+         * long axis and in the middle of the 2 x 2 across it */
+        float lo[3] = { 1e9f, 1e9f, 1e9f }, hi[3] = { -1, -1, -1 };
+        for (unsigned int x = 0; x < v->getX(); x++)
+          for (unsigned int y = 0; y < v->getY(); y++)
+            for (unsigned int z = 0; z < v->getZ(); z++)
+              if (v->isFilled(x, y, z)) {
+                const float c[3] = { (float)x, (float)y, (float)z };
+                for (int i = 0; i < 3; i++) { lo[i] = std::min(lo[i], c[i]); hi[i] = std::max(hi[i], c[i]); }
+              }
+        for (int i = 0; i < 3; i++) {
+          const float want = (i != p.axis) ? lo[i] + 1 : (p.endHigh ? hi[i] + 1 : lo[i]);
+          REQUIRE(p.centre[i] == want);
+        }
+
+        /* read x up points out of the end face, so the text is not mirrored
+         * when seen from outside */
+        int read[3] = { 0, 0, 0 }, up[3] = { 0, 0, 0 }, out[3] = { 0, 0, 0 };
+        read[p.readAxis] = p.readSign;
+        up[p.upAxis] = p.upSign;
+        out[p.axis] = p.endHigh ? 1 : -1;
+        REQUIRE(read[1]*up[2] - read[2]*up[1] == out[0]);
+        REQUIRE(read[2]*up[0] - read[0]*up[2] == out[1]);
+        REQUIRE(read[0]*up[1] - read[1]*up[0] == out[2]);
       }
 }
 

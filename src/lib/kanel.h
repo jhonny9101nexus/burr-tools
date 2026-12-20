@@ -54,6 +54,10 @@ struct kanelLabel_t {
   bool endHigh;      ///< the label end is at the high coordinate of that axis
   int  upAxis, upSign;      ///< direction of "up" of the text
   int  readAxis, readSign;  ///< direction in which the text is read
+  /** centre of the end face that carries the label, in cell-edge units of the voxel
+   *  space (cell (x, y, z) spans x .. x+1, and so on): the 2 x 2 face of the end cell
+   *  column, which sticks out of the bar along the label direction */
+  float centre[3];
 };
 
 /**
