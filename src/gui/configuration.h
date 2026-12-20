@@ -57,6 +57,10 @@ public:
 
   bool reverseScrollZoom(void) { return i_reverseScrollZoom; }
 
+  /* the Kanel number written on the bars of the 3D view, see KanelPanel */
+  bool showKanel(void) const { return i_show_kanel; }
+  void showKanel(bool val) { i_show_kanel = val; }
+
   /* Worker thread count shared by the assembler and the disassembler pool
    * for a solve. 0 is a valid stored value only in the sense that the
    * dialog never produces it -- the slider's range starts at 1 -- so this
@@ -124,6 +128,7 @@ private:
   bool i_rotationMethod;
   int i_render_style;
   bool i_reverseScrollZoom;
+  bool i_show_kanel;
   int i_num_threads;
   bool i_show_view_cube;
 

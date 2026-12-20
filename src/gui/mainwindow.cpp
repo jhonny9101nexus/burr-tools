@@ -1501,6 +1501,13 @@ void mainWindow_c::cb_AddAllDisasm(bool all) {
 
 
 static void cb_PcVis_stub(Fl_Widget* /*o*/, void* v) { ((mainWindow_c*)v)->cb_PcVis(); }
+
+/* the "Mostrar Känel" checkbox under the Känel table of the Resolución tab */
+static void cb_ShowKanel_stub(Fl_Widget* /*o*/, void* v) { ((mainWindow_c*)v)->cb_ShowKanel(); }
+void mainWindow_c::cb_ShowKanel(void) {
+  config.showKanel(KanelTab->checked());
+  View3D->getView()->setShowKanel(KanelTab->checked());
+}
 void mainWindow_c::cb_PcVis(void) {
   View3D->getView()->updateVisibility(PcVis);
 }
@@ -4490,6 +4497,8 @@ void mainWindow_c::CreateSolveTab(void) {
 
     /* Känel numbers of the shown solution; takes no room while empty */
     KanelTab = new KanelPanel(0, 1, 1, 1);
+    KanelTab->setChecked(config.showKanel());
+    KanelTab->setCheckCallback(cb_ShowKanel_stub, this);
 
     listTile->end();
 

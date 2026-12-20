@@ -79,9 +79,7 @@ voxelFrame_c::voxelFrame_c(int x,int y,int w,int h) :
   if (style >= styleVoxel && style <= styleModern)
     curStyle = (renderStyle)style;
 
-  /* temporary, until the checkbox of the Resolucion tab exists */
-  if (getenv("BURRTOOLS_SHOW_KANEL"))
-    showKanel = true;
+  showKanel = config.showKanel();
 
   Fl::use_high_res_GL(1);
   if (config.rotationMethod() == 0)

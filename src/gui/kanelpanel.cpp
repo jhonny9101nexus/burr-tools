@@ -143,7 +143,18 @@ void KanelTable::blockDraw(unsigned int block, int x, int y) {
 
 KanelPanel::KanelPanel(int x, int y, int w, int h) : layouter_c(x, y, w, h) {
 
-  new LSeparator_c(0, 0, 1, 1, "K\xC3\xA4nel", false);
+  /* the title line also holds the checkbox, at its right end, so the table keeps
+   * every row of the space */
+  layouter_c * title = new layouter_c(0, 0, 1, 1);
+  title->weight(1, 0);
+
+  LSeparator_c * sep = new LSeparator_c(0, 0, 1, 1, "K\xC3\xA4nel", false);
+  sep->weight(1, 0);
+
+  check = new LFl_Check_Button("Mostrar K\xC3\xA4nel", 1, 0, 1, 1);
+  check->tooltip("Escribir el n\xC3\xBAmero K\xC3\xA4nel en un extremo de cada barra de la vista 3D");
+
+  title->end();
 
   table = new KanelTable(0, 0, 100, 100);
   LBlockListGroup_c * group = new LBlockListGroup_c(0, 1, 1, 1, table);
@@ -156,6 +167,18 @@ KanelPanel::KanelPanel(int x, int y, int w, int h) : layouter_c(x, y, w, h) {
   isShown = false;
   hide();
   weight(0, 0);
+}
+
+bool KanelPanel::checked(void) const {
+  return check->value() != 0;
+}
+
+void KanelPanel::setChecked(bool on) {
+  check->value(on ? 1 : 0);
+}
+
+void KanelPanel::setCheckCallback(Fl_Callback * cb, void * user) {
+  check->callback(cb, user);
 }
 
 void KanelPanel::getMinSize(int *width, int *height) const {
@@ -174,7 +197,8 @@ void KanelPanel::setShown(bool on) {
   if (on) show(); else hide();
 
   /* While the table is there, the block it sits in (the solutions) takes most
-   * of the height the window gains, as 3 against 1 for its neighbour. Without
+   * of the height the window gains, as 8 against 1 for its neighbour (the parameter
+   * list above, which is mostly empty). Without
    * the table both blocks keep sharing it equally, as before. */
   /* find the outermost tile above this panel and the child of it that holds us */
   Fl_Group * block = nullptr;
@@ -185,7 +209,7 @@ void KanelPanel::setShown(bool on) {
   if (tab && block) {
     for (int i = 0; i < tab->children(); i++) {
       layoutable_c * l = dynamic_cast<layoutable_c *>(tab->child(i));
-      if (l) l->weight(0, on ? (tab->child(i) == block ? 3 : 1) : 0);
+      if (l) l->weight(0, on ? (tab->child(i) == block ? 8 : 1) : 0);
     }
     tab->resize(tab->x(), tab->y(), tab->w(), tab->h());
   }

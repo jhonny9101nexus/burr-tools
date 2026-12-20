@@ -83,11 +83,19 @@ public:
 
   bool shown(void) const { return isShown; }
 
+  /** the "Mostrar Kanel" checkbox under the table: whether the number is written
+   *  on the bars of the 3D view. The panel only holds the box; the owner reacts
+   *  to it through the callback. */
+  bool checked(void) const;
+  void setChecked(bool on);
+  void setCheckCallback(Fl_Callback * cb, void * user);
+
   void getMinSize(int *width, int *height) const override;
 
 private:
 
   KanelTable * table = nullptr;
+  LFl_Check_Button * check = nullptr;
   bool isShown = false;
 
   void setShown(bool on);

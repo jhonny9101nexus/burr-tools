@@ -366,6 +366,7 @@ public:
   void cb_SolutionAnim(Fl_Value_Slider*);
 
   void cb_PcVis(void);
+  void cb_ShowKanel(void);
 
   void cb_Status(void);
   void cb_3dClick(void);
