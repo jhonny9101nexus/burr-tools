@@ -36,6 +36,9 @@ la solución, como en los STL hechos con OpenSCAD. Una casilla «Mostrar Känel�
 4. **Tamaño fijo**, de unos 70 % de la cara de 2×2. **Color adaptado a la pieza**: claro
    sobre las oscuras y oscuro sobre las claras, para que se lea en las maderas y en los
    dos temas.
+4b. **Rayita bajo el 6 y el 9** (decisión del 2026-12-20): una barra corta debajo de cada
+   6 y cada 9, para que no se confundan al verse al revés (911 visto desde el otro lado
+   parece 116). El número va centrado por la tinta de sus dígitos, no por sus celdas.
 5. **Exportación:** entra en la imagen exportada y no entra en la vectorial (gl2ps trata
    el texto distinto de la geometría; se probaría aparte).
 6. **Animación de desensamblaje:** el número sigue a la pieza, dibujado con la misma
@@ -110,6 +113,15 @@ Ninguna nueva. Quedan solo los dos puntos de «Pendiente de confirmar».
   colocado da el número de la pieza espejo; se escribe igual el número de la forma, y la
   orientación sale del voxel colocado. La prueba automática recorre las 48
   transformaciones para que ese caso no falle.
+
+## Después
+
+- **Spec 004, grabado de verdad** (por escribir, no empezada): el número hundido en la
+  cara, con paredes y fondo, como en los STL de OpenSCAD, en vez de dibujado encima con
+  desplazamiento de polígono (decisión 3). Tocaría la malla de la pieza, el estilo STL y la
+  exportación STL; esta spec solo deja el número visible en pantalla.
+  **Requisito:** el número grabado se muestra y se oculta con la misma casilla «Mostrar
+  Känel», para poder quitarlo al grabar videos o cuando se quiera.
 
 ## Riesgos del dibujo 3D
 

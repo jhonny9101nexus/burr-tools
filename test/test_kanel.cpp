@@ -9,8 +9,13 @@
 #include "lib/problem.h"
 #include "lib/puzzle.h"
 #include "lib/voxel.h"
+#include "../src/gui/kanelglyphs.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <memory>
+#include <vector>
 
 using namespace bttest;
 
@@ -399,4 +404,82 @@ TEST_CASE("kanel label: shapes that are no burr bar have no placement", "[kanel]
   v->setAll(voxel_c::VX_FILLED);
   REQUIRE_FALSE(kanelLabelPlacement(v.get()).applicable);
   REQUIRE_FALSE(kanelLabelPlacement(nullptr).applicable);
+}
+
+/* ---- the digits of the label (geometry only, no OpenGL) ---- */
+
+namespace {
+
+/* the rectangles of a glyph as a sorted list of rounded integers, so that two
+ * glyphs can be compared whatever order they were built in */
+std::vector<std::array<int, 4>> glyphKey(const std::vector<kanelQuad_t> & q, bool turned) {
+  std::vector<std::array<int, 4>> k;
+  for (const kanelQuad_t & r : q) {
+    const float x0 = turned ? -r.x1 : r.x0, x1 = turned ? -r.x0 : r.x1;
+    const float y0 = turned ? -r.y1 : r.y0, y1 = turned ? -r.y0 : r.y1;
+    k.push_back({ (int)std::lround(x0 * 1000), (int)std::lround(y0 * 1000),
+                  (int)std::lround(x1 * 1000), (int)std::lround(y1 * 1000) });
+  }
+  std::sort(k.begin(), k.end());
+  return k;
+}
+
+/* a rectangle that has clear space between it and all the others, below them */
+bool hasBarBelow(const std::vector<kanelQuad_t> & q) {
+  for (const kanelQuad_t & b : q) {
+    bool below = true;
+    for (const kanelQuad_t & o : q)
+      if (&o != &b && !(b.y1 < o.y0))
+        below = false;
+    if (below)
+      return true;
+  }
+  return false;
+}
+
+}
+
+TEST_CASE("kanel glyphs: only a 6 and a 9 have a bar under them", "[kanel][glyphs]") {
+  for (int d = 0; d <= 9; d++) {
+    const std::vector<kanelQuad_t> q = kanelLabelQuads(d);
+    REQUIRE_FALSE(q.empty());
+    REQUIRE(hasBarBelow(q) == (d == 6 || d == 9));
+  }
+}
+
+TEST_CASE("kanel glyphs: no digit turns into another when seen upside down", "[kanel][glyphs]") {
+  /* a 6 turned half a turn is a 9 without the bar; with it, no digit seen from
+   * the other side looks like a different digit */
+  for (int a = 0; a <= 9; a++)
+    for (int b = 0; b <= 9; b++)
+      if (a != b)
+        REQUIRE(glyphKey(kanelLabelQuads(a), true) != glyphKey(kanelLabelQuads(b), false));
+}
+
+TEST_CASE("kanel glyphs: 911 does not read as 116 upside down", "[kanel][glyphs]") {
+  REQUIRE(glyphKey(kanelLabelQuads(911), true) != glyphKey(kanelLabelQuads(116), false));
+}
+
+TEST_CASE("kanel glyphs: the label fits its box and is centred", "[kanel][glyphs]") {
+  for (int n : { 0, 6, 9, 24, 103, 911, 1024, 66, 99999 }) {
+    const std::vector<kanelQuad_t> q = kanelLabelQuads(n);
+    REQUIRE_FALSE(q.empty());
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (const kanelQuad_t & r : q) {
+      REQUIRE(r.x0 < r.x1);
+      REQUIRE(r.y0 < r.y1);
+      x0 = std::min(x0, r.x0); x1 = std::max(x1, r.x1);
+      y0 = std::min(y0, r.y0); y1 = std::max(y1, r.y1);
+    }
+    REQUIRE(x0 >= -0.5f - 1e-4f); REQUIRE(x1 <= 0.5f + 1e-4f);
+    REQUIRE(y0 >= -0.5f - 1e-4f); REQUIRE(y1 <= 0.5f + 1e-4f);
+    REQUIRE(std::fabs(x0 + x1) < 1e-4f);
+    REQUIRE(std::fabs(y0 + y1) < 1e-4f);
+  }
+}
+
+TEST_CASE("kanel glyphs: numbers out of range give nothing", "[kanel][glyphs]") {
+  REQUIRE(kanelLabelQuads(-1).empty());
+  REQUIRE(kanelLabelQuads(100000).empty());
+  REQUIRE_FALSE(kanelLabelQuads(99999).empty());
 }
