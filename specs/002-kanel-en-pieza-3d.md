@@ -1,6 +1,6 @@
 # 002 — Känel grabado en la pieza 3D
 
-Estado: borrador. No aprobada, no implementar.
+Estado: aprobada (2026-12-19). Plan de implementación pendiente de aprobar.
 
 ## Objetivo
 
@@ -51,17 +51,17 @@ la solución, como en los STL hechos con OpenSCAD. Una casilla «Mostrar Känel�
 8. **Cara tapada por otra pieza:** no se hace ningún chequeo; el buffer de profundidad lo
    oculta, como a la pieza misma.
 
-### Pendiente de confirmar
+### Criterio de aceptación final
 
-Hasta que se revise una pieza impresa asimétrica (por ejemplo una Känel 2), **no se
-implementa** lo que depende de estos dos puntos:
+La función no se da por terminada hasta que se revise una pieza impresa asimétrica (por
+ejemplo una Känel 2) contra lo que dibuja BurrTools para esa misma pieza:
 
-- **1b:** que el número esté en el extremo de u = 2 (el de la muesca, en la Känel 2).
-- **7:** el sentido en que se lee el número sobre la cara. El renderizado del SCAD ya lo
-  fija (ver decisión 7); falta contrastarlo con la pieza impresa.
+- **1b:** el número está en el extremo de u = 2 (el de la muesca, en la Känel 2).
+- **7:** el número se lee en el mismo sentido que en la pieza impresa (decisión 7).
 
-Si la pieza impresa difiere, se cambia la convención en un solo sitio (la elección de
-extremo y de giro que hoy `kanelClassify()` no devuelve).
+Si la pieza impresa difiere, se corrige la convención en un solo sitio: la elección de
+extremo y de giro de la función que calcula la orientación de la etiqueta. Las pruebas
+automáticas y la revisión en pantalla no sustituyen este criterio.
 
 ### Qué define hoy el inicio de la lectura (revisado el 2026-12-19)
 
