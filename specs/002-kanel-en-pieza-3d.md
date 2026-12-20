@@ -4,33 +4,87 @@ Estado: borrador. No aprobada, no implementar.
 
 ## Objetivo
 
-Mostrar el número Känel grabado en la cara del extremo de cada barra, en la vista 3D de la
-solución, como en los STL hechos con OpenSCAD. Una casilla «Mostrar Känel» lo oculta.
+Mostrar el número Känel grabado en la cara de un extremo de cada barra, en la vista 3D de
+la solución, como en los STL hechos con OpenSCAD. Una casilla «Mostrar Känel» lo oculta.
 
 ## Situación actual
 
 - El número solo se ve en listas y en la ventana de Estado, no sobre la pieza.
 - La vista 3D usa OpenGL clásico (`voxelframe.cpp`) y ya sabe exportar a imagen y a
   formatos vectoriales (gl2ps).
-- El número se calcula con `kanelClassify()`.
+- El número se calcula con `kanelClassify()`. Devuelve el número **canónico**: el menor de
+  los de las 8 rotaciones de la barra (ver «Decisiones», 1b). No dice hoy en qué extremo
+  empieza la lectura.
 
 ## Comportamiento propuesto
 
 - En la solución que se está viendo, cada barra clasificable muestra su número Känel en la
-  cara del extremo.
+  cara de **un** extremo: el del inicio de la lectura Känel.
 - La casilla «Mostrar Känel» activa o desactiva el dibujo.
 - Las barras que no se clasifican no llevan número.
 
+## Decisiones
+
+1. **Un solo extremo** de cada barra, no los dos.
+1b. **El extremo donde empieza la lectura Känel**, para que coincida con las piezas
+   impresas. *Convención pendiente de confirmar, ver «Pendiente de confirmar».*
+2. **Casilla «Mostrar Känel»** en la pestaña Resolución, junto a la tabla Känel. Viene
+   desmarcada al abrir y se recuerda entre sesiones.
+3. **Dibujado encima de la cara**, con desplazamiento de polígono para evitar el
+   parpadeo. El grabado hundido de verdad queda para una versión posterior.
+4. **Tamaño fijo**, de unos 70 % de la cara de 2×2. **Color adaptado a la pieza**: claro
+   sobre las oscuras y oscuro sobre las claras, para que se lea en las maderas y en los
+   dos temas.
+5. **Exportación:** entra en la imagen exportada y no entra en la vectorial (gl2ps trata
+   el texto distinto de la geometría; se probaría aparte).
+6. **Animación de desensamblaje:** el número sigue a la pieza, dibujado con la misma
+   transformación.
+7. **«Arriba» del número en la cara:** lo da la rotación canónica de la barra. *Pendiente
+   de confirmar, ver abajo.*
+8. **Cara tapada por otra pieza:** no se hace ningún chequeo; el buffer de profundidad lo
+   oculta, como a la pieza misma.
+
+### Pendiente de confirmar
+
+Hasta que se revise una pieza impresa asimétrica (por ejemplo una Känel 2), **no se
+implementa** lo que depende de estos dos puntos:
+
+- **1b:** que el número esté en el extremo de u = 2 (el de la muesca, en la Känel 2).
+- **7:** el sentido en que se lee el número sobre la cara.
+
+Si la pieza impresa difiere, se cambia la convención en un solo sitio (la elección de
+extremo y de giro que hoy `kanelClassify()` no devuelve).
+
+### Qué define hoy el inicio de la lectura (revisado el 2026-12-19)
+
+- El mapa de bits (`bitTable` en `src/lib/kanel.cpp`) numera las 4 celdas interiores de
+  cada fila como u = 2, 3, 4, 5, con pesos crecientes: en la fila z=1, y=0 valen 1, 2, 4,
+  8. Es decir, la lectura va de u = 2 hacia u = 5. **El inicio es el extremo del lado
+  u = 2.** Eso ya está fijado en el código (es el contrato con las piezas impresas).
+- Lo que **no** está fijado es qué extremo físico de la barra colocada es u = 2.
+  `kanelClassify()` prueba las 8 rotaciones de la barra, incluida la que cambia un extremo
+  por el otro, y se queda con el número menor. Devuelve el número, pero no qué rotación lo
+  dio. Hay que añadirlo: junto al número, qué extremo (coordenada menor o mayor del eje
+  largo) es u = 2, y cómo está girada la barra alrededor de su eje.
+- Si la barra es simétrica de extremo a extremo, los dos extremos leen igual y vale
+  cualquiera; se tomaría el de coordenada menor.
+
+**Ejemplos.**
+- *Känel 2* (máscara 1: solo falta la celda u = 2, y = 0, z = 1). La muesca está pegada a
+  un extremo. Una barra con la muesca en el extremo de coordenada menor y otra con la
+  muesca en el mayor dan las dos «2», pero el número va en el extremo de la muesca, que en
+  cada barra es otro. Hoy el código solo diría «2» en las dos.
+- *Känel 103* (máscara 102: faltan las celdas u = 3 y u = 4 de dos filas). Es simétrica de
+  extremo a extremo; da igual en cuál se ponga.
+
+**Qué falta confirmar con tus piezas.** El código sigue el mapa de puzzlecad, pero no sé en
+qué extremo graba el número tu OpenSCAD. Con una pieza impresa asimétrica (por ejemplo una
+Känel 2) hay que comprobar que el número está en el extremo de la muesca. Si no es así, se
+invierte la convención en un solo sitio.
+
 ## Preguntas abiertas
 
-1. **¿En un extremo o en los dos?** Si es en uno, ¿cuál? (el de coordenada menor, el
-   que más se ve desde la cámara, o el que usan tus STL.)
-2. ¿La casilla va en la pestaña Resolución o en el menú de vista? ¿Viene marcada o
-   desmarcada al abrir? ¿Se recuerda entre sesiones?
-3. ¿Grabado de verdad (hundido) o solo dibujado encima de la cara?
-4. ¿Qué color y qué tamaño? ¿Siempre el mismo o adaptado al color de la pieza?
-5. ¿Se incluye en la exportación a imagen y a vectorial, o solo en pantalla?
-6. ¿Debe seguir a la pieza durante la animación de desensamblaje?
+Ninguna nueva. Quedan solo los dos puntos de «Pendiente de confirmar».
 
 ## Riesgos del dibujo 3D
 
