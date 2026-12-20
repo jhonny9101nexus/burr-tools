@@ -8,9 +8,9 @@
  * viewer). +x is the reading direction, +y is "up". The text is centred on
  * the origin and fits in the box [-0.5, 0.5] x [-0.5, 0.5].
  *
- * A 6 and a 9 carry a short bar underneath. Seen upside down a 6 is a 9, and
- * a number such as 911 would read as 116; the bar always stays below the digit
- * it belongs to, so the two cannot be mistaken.
+ * A 6 carries a short bar underneath. Seen upside down a 9 is a 6, and a number
+ * such as 911 would read as 116; a real 6 always has its bar below it, so the
+ * two cannot be mistaken. A 9 has none.
  */
 #ifndef __KANELGLYPHS_H__
 #define __KANELGLYPHS_H__

@@ -439,16 +439,16 @@ bool hasBarBelow(const std::vector<kanelQuad_t> & q) {
 
 }
 
-TEST_CASE("kanel glyphs: only a 6 and a 9 have a bar under them", "[kanel][glyphs]") {
+TEST_CASE("kanel glyphs: only a 6 has a bar under it", "[kanel][glyphs]") {
   for (int d = 0; d <= 9; d++) {
     const std::vector<kanelQuad_t> q = kanelLabelQuads(d);
     REQUIRE_FALSE(q.empty());
-    REQUIRE(hasBarBelow(q) == (d == 6 || d == 9));
+    REQUIRE(hasBarBelow(q) == (d == 6));
   }
 }
 
 TEST_CASE("kanel glyphs: no digit turns into another when seen upside down", "[kanel][glyphs]") {
-  /* a 6 turned half a turn is a 9 without the bar; with it, no digit seen from
+  /* a 6 turned half a turn is a 9 without its bar; with it, no digit seen from
    * the other side looks like a different digit */
   for (int a = 0; a <= 9; a++)
     for (int b = 0; b <= 9; b++)
@@ -458,6 +458,25 @@ TEST_CASE("kanel glyphs: no digit turns into another when seen upside down", "[k
 
 TEST_CASE("kanel glyphs: 911 does not read as 116 upside down", "[kanel][glyphs]") {
   REQUIRE(glyphKey(kanelLabelQuads(911), true) != glyphKey(kanelLabelQuads(116), false));
+}
+
+TEST_CASE("kanel glyphs: a 9 turned half a turn is not a 6 with its bar", "[kanel][glyphs]") {
+  REQUIRE(glyphKey(kanelLabelQuads(9), true) != glyphKey(kanelLabelQuads(6), false));
+}
+
+TEST_CASE("kanel glyphs: a 9 takes no extra height, only a 6 does", "[kanel][glyphs]") {
+  auto height = [](int n) {
+    float lo = 1e9f, hi = -1e9f;
+    for (const kanelQuad_t & r : kanelLabelQuads(n)) { lo = std::min(lo, r.y0); hi = std::max(hi, r.y1); }
+    return hi - lo;
+  };
+  /* numbers without a 6 are drawn at the full size their width allows */
+  REQUIRE(std::fabs(height(9)   - height(8))   < 1e-4f);
+  REQUIRE(std::fabs(height(99)  - height(88))  < 1e-4f);
+  /* 911 and 811 differ only in the first digit and have the same ink width */
+  REQUIRE(std::fabs(height(911) - height(811)) < 1e-4f);
+  /* the bar of a 6 needs room below it, so the digit itself is drawn smaller */
+  REQUIRE(height(6) <= 1.0f + 1e-4f);
 }
 
 TEST_CASE("kanel glyphs: the label fits its box and is centred", "[kanel][glyphs]") {

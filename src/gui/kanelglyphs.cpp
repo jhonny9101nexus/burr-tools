@@ -9,7 +9,7 @@ namespace {
 const float DIGIT_W = 0.6f;
 const float THICK   = 0.14f;
 const float GAP     = 0.2f;     /* space between two digits */
-const float UNDERLINE_GAP = 0.1f;   /* between a 6 or 9 and its bar */
+const float UNDERLINE_GAP = 0.1f;   /* between a 6 and its bar */
 
 enum { SEG_A = 1, SEG_B = 2, SEG_C = 4, SEG_D = 8, SEG_E = 16, SEG_F = 32, SEG_G = 64 };
 
@@ -41,8 +41,8 @@ void addDigit(std::vector<kanelQuad_t> & q, int digit, float x) {
   if (s & SEG_B) q.push_back({x + w - t, h / 2,         x + w,     h});
   if (s & SEG_E) q.push_back({x,       0,               x + t,     h / 2});
   if (s & SEG_C) q.push_back({x + w - t, 0,             x + w,     h / 2});
-  /* the bar under a 6 and a 9, apart from the digit by UNDERLINE_GAP */
-  if (digit == 6 || digit == 9) q.push_back({x, -(UNDERLINE_GAP + t), x + w, -UNDERLINE_GAP});
+  /* the bar under a 6, apart from the digit by UNDERLINE_GAP */
+  if (digit == 6) q.push_back({x, -(UNDERLINE_GAP + t), x + w, -UNDERLINE_GAP});
 }
 
 }
@@ -63,11 +63,11 @@ std::vector<kanelQuad_t> kanelLabelQuads(int number) {
 
   bool underline = false;
   for (int i = 0; i < n; i++)
-    if (digits[i] == 6 || digits[i] == 9)
+    if (digits[i] == 6)
       underline = true;
 
-  /* before scaling the digits stand on y = 0 and are 1 high; the bar of a 6 or
-   * a 9 goes below that */
+  /* before scaling the digits stand on y = 0 and are 1 high; the bar of a 6
+   * goes below that */
   const float bottom = underline ? -(UNDERLINE_GAP + THICK) : 0.0f;
   const float height = 1.0f - bottom;
   for (int i = 0; i < n; i++)
