@@ -27,7 +27,8 @@ la solución, como en los STL hechos con OpenSCAD. Una casilla «Mostrar Känel�
 
 1. **Un solo extremo** de cada barra, no los dos.
 1b. **El extremo donde empieza la lectura Känel**, para que coincida con las piezas
-   impresas. *Convención pendiente de confirmar, ver «Pendiente de confirmar».*
+   impresas. *El SCAD de puzzlecad pone el sello en el extremo de u = 2, igual que `kanel.cpp`; falta
+   contrastarlo con la pieza impresa.*
 2. **Casilla «Mostrar Känel»** en la pestaña Resolución, junto a la tabla Känel. Viene
    desmarcada al abrir y se recuerda entre sesiones.
 3. **Dibujado encima de la cara**, con desplazamiento de polígono para evitar el
@@ -39,8 +40,14 @@ la solución, como en los STL hechos con OpenSCAD. Una casilla «Mostrar Känel�
    el texto distinto de la geometría; se probaría aparte).
 6. **Animación de desensamblaje:** el número sigue a la pieza, dibujado con la misma
    transformación.
-7. **«Arriba» del número en la cara:** lo da la rotación canónica de la barra. *Pendiente
-   de confirmar, ver abajo.*
+7. **Sentido del número en la cara** (renderizado el 2026-12-19 con OpenSCAD y puzzlecad
+   2.3.1, `burr_set([24])`, vista de frente a la cara `x-` con los ejes visibles): vista la
+   cara del extremo desde fuera, con la barra apoyada como en el SCAD, **«arriba» del
+   número es +z** y **la línea se lee hacia −y** (en esa vista +y queda a la izquierda).
+   Es decir, de la fila y = 1 hacia la fila y = 0, con las capas z = 0 abajo y z = 1 arriba,
+   los mismos índices de `bitTable`. El número queda centrado en la cara y solo está en
+   el extremo `x-` (el de u = 2); la cara `x+` va lisa. Pendiente solo de contrastar con
+   una pieza impresa.
 8. **Cara tapada por otra pieza:** no se hace ningún chequeo; el buffer de profundidad lo
    oculta, como a la pieza misma.
 
@@ -50,7 +57,8 @@ Hasta que se revise una pieza impresa asimétrica (por ejemplo una Känel 2), **
 implementa** lo que depende de estos dos puntos:
 
 - **1b:** que el número esté en el extremo de u = 2 (el de la muesca, en la Känel 2).
-- **7:** el sentido en que se lee el número sobre la cara.
+- **7:** el sentido en que se lee el número sobre la cara. El renderizado del SCAD ya lo
+  fija (ver decisión 7); falta contrastarlo con la pieza impresa.
 
 Si la pieza impresa difiere, se cambia la convención en un solo sitio (la elección de
 extremo y de giro que hoy `kanelClassify()` no devuelve).
