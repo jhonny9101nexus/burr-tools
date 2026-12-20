@@ -1,6 +1,8 @@
 # 002 — Känel grabado en la pieza 3D
 
-Estado: aprobada (2026-12-19). Plan de implementación pendiente de aprobar.
+Estado: hecha en su versión plana (2026-12-20), revisada en pantalla. Falta contrastar con
+una pieza impresa asimétrica (por ejemplo Känel 2): extremo de la muesca y sentido de
+lectura.
 
 ## Objetivo
 

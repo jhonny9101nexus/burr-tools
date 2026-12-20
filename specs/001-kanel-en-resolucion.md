@@ -1,6 +1,7 @@
 # 001 — Känel en la pestaña Resolución
 
-Estado: aprobada (2026-12-19). Pendiente de implementar.
+Estado: hecha y cerrada (2026-12-20). Revisada en pantalla, incluido el caso sin barras
+(`FourPieceTetrahedron`: sin tabla, sin casilla y sin divisor, antes y después de Iniciar).
 
 ## Objetivo
 
