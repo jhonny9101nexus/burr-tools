@@ -147,6 +147,7 @@ gui_src = [
   'src/gui/constraintsgroup.cpp',
   'src/gui/convertwindow.cpp',
   'src/gui/grideditor.cpp',
+  'src/gui/kanellabel.cpp',
   'src/gui/kanelpanel.cpp',
   'src/gui/grideditor_0.cpp',
   'src/gui/grideditor_1.cpp',
