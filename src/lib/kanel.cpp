@@ -87,16 +87,29 @@ int kanelMirrorFromMask(unsigned int removedMask) {
   return kanelFromMask(applyPerm(m, removedMask));
 }
 
-kanelInfo_t kanelClassify(const voxel_c * v) {
-  kanelInfo_t r = { false, 0, 0, 0, false };
+namespace {
+
+/* The geometry of a standard burr bar found in a voxel space: where it is, along
+ * which world axis it runs, and which of its 16 inner cells are missing. The
+ * bar's own frame is (u, y, z): u runs along the long axis a (world axis a, in the
+ * direction of growing coordinates), y along ay and z along az, where (a, ay, az)
+ * is a cyclic permutation of (0, 1, 2). */
+struct bar_t {
+  int lo[3];
+  int a, ay, az;
+  int L;
+  unsigned int removed;
+};
+
+bool extractBar(const voxel_c * v, bar_t & b) {
 
   if (!v || v->getGridType()->getType() != gridType_c::GT_BRICKS)
-    return r;
+    return false;
 
   /* only plain filled/empty voxels */
   for (unsigned int i = 0; i < v->getXYZ(); i++)
     if (v->isVariable(i))
-      return r;
+      return false;
 
   int lo[3] = { 1<<30, 1<<30, 1<<30 };
   int hi[3] = { -1, -1, -1 };
@@ -107,17 +120,17 @@ kanelInfo_t kanelClassify(const voxel_c * v) {
           int c[3] = { (int)x, (int)y, (int)z };
           for (int i = 0; i < 3; i++) { lo[i] = std::min(lo[i], c[i]); hi[i] = std::max(hi[i], c[i]); }
         }
-  if (hi[0] < 0) return r;
+  if (hi[0] < 0) return false;
   int ext[3] = { hi[0]-lo[0]+1, hi[1]-lo[1]+1, hi[2]-lo[2]+1 };
 
   /* long axis: the one with length >= 6; the other two must be 2 */
   int a = -1;
   for (int i = 0; i < 3; i++)
-    if (ext[i] >= 6) { if (a >= 0) return r; a = i; }
-  if (a < 0 || (ext[a] % 2) != 0) return r;
+    if (ext[i] >= 6) { if (a >= 0) return false; a = i; }
+  if (a < 0 || (ext[a] % 2) != 0) return false;
   /* even (cyclic) permutation keeps handedness, so mirror stays a mirror */
   int ay = (a+1)%3, az = (a+2)%3;
-  if (ext[ay] != 2 || ext[az] != 2) return r;
+  if (ext[ay] != 2 || ext[az] != 2) return false;
 
   /* padding on each side of the 4 inner columns: pad = (L-4)/2,
    * the inner cell u (2..5) sits at x = pad + (u-2) */
@@ -133,17 +146,106 @@ kanelInfo_t kanelClassify(const voxel_c * v) {
         bool filled = v->isFilled(p[0], p[1], p[2]);
         int u = x - pad + 2;
         if (u < 2 || u > 5) {
-          if (!filled) return r;      /* padding/end cells must be solid */
+          if (!filled) return false;      /* padding/end cells must be solid */
         } else if (!filled) {
           removed |= cellBit(u, y, z);
         }
       }
 
+  for (int i = 0; i < 3; i++) b.lo[i] = lo[i];
+  b.a = a; b.ay = ay; b.az = az;
+  b.L = L;
+  b.removed = removed;
+  return true;
+}
+
+/* (u, y, z) of an inner cell index, see cellIndex() */
+void cellCoords(int c, int * co) { co[0] = c%4+2; co[1] = (c/4)%2; co[2] = c/8; }
+
+}
+
+kanelInfo_t kanelClassify(const voxel_c * v) {
+  kanelInfo_t r = { false, 0, 0, 0, false };
+
+  bar_t b;
+  if (!extractBar(v, b))
+    return r;
+
   r.applicable = true;
-  r.length = L;
-  r.kanel = kanelFromMask(removed);
-  r.mirror = kanelMirrorFromMask(removed);
+  r.length = b.L;
+  r.kanel = kanelFromMask(b.removed);
+  r.mirror = kanelMirrorFromMask(b.removed);
   r.selfMirror = (r.kanel == r.mirror);
+  return r;
+}
+
+kanelLabel_t kanelLabelPlacement(const voxel_c * v) {
+  kanelLabel_t r = { false, 0, 0, false, 0, 0, 0, 0 };
+
+  bar_t b;
+  if (!extractBar(v, b))
+    return r;
+
+  /* The rotation that brings the bar to its canonical form (the one that gives
+   * the smallest mask, see canonicalMask()). In that form the label sits on the
+   * end of u = 2, looking out along -u, with "up" = +z and the text read along
+   * -y. Several rotations can give the smallest mask when the bar has a
+   * symmetry; then take the one that puts the label on the low end of the axis
+   * and, after that, the first one, so the answer never changes. */
+  unsigned int bestMask = ~0u;
+  int best[3][3] = {};          /* columns: where e_u, e_y, e_z of the bar go */
+  bool bestHigh = true;
+
+  for (const auto & rot : rotations()) {
+    const unsigned int m = applyPerm(rot, b.removed);
+
+    int o[3], cu[3], cy[3], cz[3];
+    cellCoords(rot[cellIndex(2, 0, 0)], o);
+    cellCoords(rot[cellIndex(3, 0, 0)], cu);
+    cellCoords(rot[cellIndex(2, 1, 0)], cy);
+    cellCoords(rot[cellIndex(2, 0, 1)], cz);
+
+    int col[3][3];
+    for (int i = 0; i < 3; i++) {
+      col[0][i] = cu[i] - o[i];
+      col[1][i] = cy[i] - o[i];
+      col[2][i] = cz[i] - o[i];
+    }
+
+    /* the label looks out along -u of the canonical form, so it is on the high
+     * end when the bar's own +u maps onto canonical -u */
+    const bool high = (col[0][0] < 0);
+
+    if (m < bestMask || (m == bestMask && bestHigh && !high)) {
+      bestMask = m;
+      bestHigh = high;
+      for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+          best[i][j] = col[i][j];
+    }
+  }
+
+  /* the bar's own direction i (0 = u, 1 = y, 2 = z) is world axis w[i] */
+  const int w[3] = { b.a, b.ay, b.az };
+
+  /* canonical direction d' -> the bar's own direction M^T d', whose component i
+   * is the dot product of column i with d' */
+  auto pull = [&](int c0, int c1, int c2, int * axis, int * sign) {
+    for (int i = 0; i < 3; i++) {
+      int d = best[i][0]*c0 + best[i][1]*c1 + best[i][2]*c2;
+      if (d != 0) { *axis = w[i]; *sign = d; }
+    }
+  };
+
+  int nAxis = 0, nSign = 0;
+  pull(-1, 0, 0, &nAxis, &nSign);       /* out of the end face */
+  pull(0, 0, 1, &r.upAxis, &r.upSign);  /* up of the text */
+  pull(0, -1, 0, &r.readAxis, &r.readSign);
+
+  r.applicable = true;
+  r.kanel = 1 + (int)bestMask;
+  r.axis = nAxis;
+  r.endHigh = (nSign > 0);
   return r;
 }
 

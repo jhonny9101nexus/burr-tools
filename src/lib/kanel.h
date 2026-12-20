@@ -39,6 +39,32 @@ struct kanelInfo_t {
 kanelInfo_t kanelClassify(const voxel_c * v);
 
 /**
+ * Where the Kanel number goes on a bar, and how it reads (spec 002).
+ *
+ * The label is written on the end where the Kanel reading starts (u = 2 of the
+ * canonical form, the end of the printed piece's notch for Kanel 2). Seen from
+ * outside that end face, "up" of the text is the canonical +z and the text line
+ * is read along the canonical -y. All directions are world axes of the voxel
+ * space given to kanelLabelPlacement(), with a sign of +1 or -1.
+ */
+struct kanelLabel_t {
+  bool applicable;   ///< same as kanelClassify()
+  int  kanel;        ///< canonical Kanel number, same as kanelClassify()
+  int  axis;         ///< world axis of the long side of the bar (0, 1 or 2)
+  bool endHigh;      ///< the label end is at the high coordinate of that axis
+  int  upAxis, upSign;      ///< direction of "up" of the text
+  int  readAxis, readSign;  ///< direction in which the text is read
+};
+
+/**
+ * The label placement of a shape, as it lies in its voxel space (so for a placed
+ * piece, pass the already transformed voxel). If the bar has a symmetry that
+ * leaves several equal answers, the one on the low end of the axis is returned,
+ * and always the same one. Does not change what kanelClassify() returns.
+ */
+kanelLabel_t kanelLabelPlacement(const voxel_c * v);
+
+/**
  * Canonical Kanel number (1..) for a 16-bit mask of removed inner cells,
  * using the bit map of J. von Kanel.
  */

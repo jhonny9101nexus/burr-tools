@@ -260,3 +260,114 @@ TEST_CASE("kanel rows: an assembly with a different piece count is rejected in d
   REQUIRE_THROWS_AS(kanelRowsOfAssembly(*f.problem, a), assert_exception);
 }
 #endif
+
+/* ---- kanelLabelPlacement: where the number goes and how it reads ---- */
+
+namespace {
+
+/* Read a bar back in the frame that a label placement describes: x' goes into the
+ * bar from the label end, y' against the reading direction, z' is "up". If the
+ * placement is right the cells read in that frame are the canonical bar, whose
+ * missing-cell mask is kanel-1 in the bit layout of puzzlecad (SCAD_BIT). */
+unsigned int maskInLabelFrame(const voxel_c & v, const kanelLabel_t & p, int L) {
+  int lo[3] = { 1<<30, 1<<30, 1<<30 }, hi[3] = { -1, -1, -1 };
+  for (unsigned int x = 0; x < v.getX(); x++)
+    for (unsigned int y = 0; y < v.getY(); y++)
+      for (unsigned int z = 0; z < v.getZ(); z++)
+        if (v.isFilled(x, y, z)) {
+          int c[3] = { (int)x, (int)y, (int)z };
+          for (int i = 0; i < 3; i++) { lo[i] = std::min(lo[i], c[i]); hi[i] = std::max(hi[i], c[i]); }
+        }
+
+  /* the three directions of the canonical frame, as (world axis, sign) */
+  const int ax[3] = { p.axis, p.readAxis, p.upAxis };
+  const int sg[3] = { p.endHigh ? -1 : 1, -p.readSign, p.upSign };
+
+  unsigned int mask = 0;
+  const int pad = (L-4)/2;
+  for (int x = 0; x < L; x++)
+    for (int y = 0; y < 2; y++)
+      for (int z = 0; z < 2; z++) {
+        const int step[3] = { x, y, z };
+        int cell[3] = { 0, 0, 0 };
+        for (int i = 0; i < 3; i++)
+          cell[ax[i]] = (sg[i] > 0 ? lo[ax[i]] + step[i] : hi[ax[i]] - step[i]);
+        const int u = x - pad;
+        if (u < 0 || u > 3) continue;
+        if (!v.isFilled(cell[0], cell[1], cell[2]))
+          mask |= 1u << SCAD_BIT[z][y][u];
+      }
+  return mask;
+}
+
+}
+
+TEST_CASE("kanel label: an unrotated bar matches puzzlecad", "[kanel][label]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+
+  /* chiral, no symmetry: the answer is unique. Kanel 2 has its only notch at the
+   * u = 2 end, and puzzlecad stamps that end: x-, up +z, read towards -y. */
+  for (int n : { 2, 24 })
+    for (int L : { 6, 8 })
+      for (int axis = 0; axis < 3; axis++) {
+        kanelLabel_t p = kanelLabelPlacement(stick(gt, n, L, axis).get());
+        REQUIRE(p.applicable);
+        REQUIRE(p.kanel == n);
+        REQUIRE(p.axis == axis);
+        REQUIRE_FALSE(p.endHigh);
+        REQUIRE(p.upAxis == (axis+2)%3);   REQUIRE(p.upSign == 1);
+        REQUIRE(p.readAxis == (axis+1)%3); REQUIRE(p.readSign == -1);
+      }
+}
+
+TEST_CASE("kanel label: it follows the bar through every orientation", "[kanel][label]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  const unsigned int trans = gt.getSymmetries()->getNumTransformationsMirror();
+
+  /* symmetric bars (103, 1024, 928, 1), chiral ones, and both lengths. Mirror
+   * transformations are included: the placed bar is then the mirror piece and the
+   * placement must describe that voxel as it lies. */
+  for (int n : { 1, 2, 24, 103, 200, 760, 960, 992, 1024, 928, 990 })
+    for (int L : { 6, 8 })
+      for (unsigned int t = 0; t < trans; t++) {
+        auto v = stick(gt, n, L);
+        REQUIRE(v->transform(t));
+
+        kanelInfo_t k = kanelClassify(v.get());
+        kanelLabel_t p = kanelLabelPlacement(v.get());
+        REQUIRE(k.applicable);
+        REQUIRE(p.applicable);
+        REQUIRE(p.kanel == k.kanel);
+
+        /* the three directions are three different axes */
+        REQUIRE(p.axis != p.upAxis);
+        REQUIRE(p.axis != p.readAxis);
+        REQUIRE(p.upAxis != p.readAxis);
+
+        /* the long axis really is the one of the bar */
+        const int ext[3] = { (int)v->getX(), (int)v->getY(), (int)v->getZ() };
+        REQUIRE(ext[p.axis] == L);
+
+        REQUIRE(maskInLabelFrame(*v, p, L) == (unsigned int)(p.kanel - 1));
+      }
+}
+
+TEST_CASE("kanel label: a symmetric bar always gives the same low end", "[kanel][label]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  /* 103 reads the same from both ends: the label goes on the low coordinate */
+  for (unsigned int t = 0; t < 24; t++) {
+    auto v = stick(gt, 103);
+    REQUIRE(v->transform(t));
+    kanelLabel_t p = kanelLabelPlacement(v.get());
+    REQUIRE(p.applicable);
+    REQUIRE_FALSE(p.endHigh);
+  }
+}
+
+TEST_CASE("kanel label: shapes that are no burr bar have no placement", "[kanel][label]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = makeVoxel(gt, 3, 3, 3);
+  v->setAll(voxel_c::VX_FILLED);
+  REQUIRE_FALSE(kanelLabelPlacement(v.get()).applicable);
+  REQUIRE_FALSE(kanelLabelPlacement(nullptr).applicable);
+}

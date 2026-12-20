@@ -94,6 +94,23 @@ invierte la convención en un solo sitio.
 
 Ninguna nueva. Quedan solo los dos puntos de «Pendiente de confirmar».
 
+### Piezas reflejadas (revisado el 2026-12-19)
+
+- **Decisión:** en la cara se escribe siempre el número de la tabla (el de la forma), y el
+  extremo y el giro se calculan con el voxel tal como está colocado.
+- **Lo que hace el solver:** al buscar ensamblajes solo coloca las piezas con rotaciones
+  (`assembler_0.cpp` y `assembler_1.cpp` recorren `getNumTransformations()`, que no
+  incluye las transformaciones con espejo). Las transformaciones con espejo solo se usan
+  para descartar ensamblajes repetidos (`smallerRotationExists`). Una pieza y su espejo
+  son **formas distintas** en el puzzle (por ejemplo 956 y 992), cada una colocada solo
+  girada. Así, en una solución encontrada por BurrTools el voxel colocado siempre tiene el
+  número de su forma.
+- **Caso raro:** un ensamblaje que no viene del solver (archivo editado o importado con
+  `assmimportwindow`) podría traer una transformación con espejo. Entonces el voxel
+  colocado da el número de la pieza espejo; se escribe igual el número de la forma, y la
+  orientación sale del voxel colocado. La prueba automática recorre las 48
+  transformaciones para que ese caso no falle.
+
 ## Riesgos del dibujo 3D
 
 - **Texto en OpenGL clásico:** no hay texto 3D listo. Hay que dibujar los dígitos como
