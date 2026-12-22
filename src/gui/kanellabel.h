@@ -6,7 +6,7 @@
 #ifndef __KANELLABEL_H__
 #define __KANELLABEL_H__
 
-#include "kanelglyphs.h"
+#include "../lib/kanelglyphs.h"
 
 /* Draws the label with the current OpenGL matrix as its frame, in the colour
  * (r, g, b, a). The caller puts the origin on the centre of the face, scales

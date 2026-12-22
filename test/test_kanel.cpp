@@ -9,7 +9,7 @@
 #include "lib/problem.h"
 #include "lib/puzzle.h"
 #include "lib/voxel.h"
-#include "../src/gui/kanelglyphs.h"
+#include "../src/lib/kanelglyphs.h"
 
 #include <algorithm>
 #include <array>
