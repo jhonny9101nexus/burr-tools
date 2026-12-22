@@ -60,7 +60,7 @@ void sortUnique(std::vector<double> & v) {
 } // namespace
 
 bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int number,
-                  double depth, std::string & err, double size)
+                  double depth, std::string & err, double size, size_t * firstNew)
 {
   if (!label.applicable) { err = "the bar has no Kanel label"; return false; }
   if (number < 0 || number > 99999) { err = "the Kanel number is out of range"; return false; }
@@ -150,6 +150,7 @@ bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int numbe
     out.tris.push_back(mesh.tris[t]); out.tris.push_back(mesh.tris[t + 1]); out.tris.push_back(mesh.tris[t + 2]);
   }
 
+  const size_t kept = out.tris.size() / 3;
   Emitter em(out);
   const double floorAt = plane - outward * depth;
   P3 up = { 0, 0, 0 };
@@ -219,5 +220,6 @@ bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int numbe
   }
 
   mesh = out;
+  if (firstNew) *firstNew = kept;
   return true;
 }

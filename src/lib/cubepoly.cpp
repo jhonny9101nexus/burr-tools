@@ -1,6 +1,8 @@
 /* see cubepoly.h */
 #include "cubepoly.h"
 #include "cubemesh.h"
+#include "kanel.h"
+#include "kanelengrave.h"
 #include "voxel.h"
 
 #include "../halfedge/polyhedron.h"
@@ -17,7 +19,8 @@ namespace {
  * payload the 3D view uses: bevel faces flagged, axis faces given their
  * voxel and side (getNeighbor numbering: 0..2 = -x -y -z, 3..5 = +x +y
  * +z) and the checkerboard bit */
-void addFaces(Polyhedron * poly, vertexList_c & vl, const cubeMesh::mesh_s & m, const voxel_c & v, double g) {
+void addFaces(Polyhedron * poly, vertexList_c & vl, const cubeMesh::mesh_s & m, const voxel_c & v, double g,
+              size_t firstEngraved) {
   int nx = v.getX(), ny = v.getY(), nz = v.getZ();
   for (unsigned t = 0; t + 2 < m.tris.size(); t += 3) {
     const cubeMesh::vec3 & a = m.verts[m.tris[t]], & b = m.verts[m.tris[t + 1]], & c = m.verts[m.tris[t + 2]];
@@ -30,7 +33,11 @@ void addFaces(Polyhedron * poly, vertexList_c & vl, const cubeMesh::mesh_s & m, 
                     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) };
     double ln = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     int side = -1;
-    for (int ax = 0; ax < 3 && ln > 0; ax++) {
+    /* the faces of the engraving (from triangle firstEngraved on) lie at depths and
+     * positions that are no cell's face plane: they are not a side of a cell, so they
+     * go the way of the bevels and belong to the filled cell they are in */
+    const bool engraved = t / 3 >= firstEngraved;
+    for (int ax = 0; ax < 3 && ln > 0 && !engraved; ax++) {
       if (n[ax] > (1 - 1e-6) * ln) side = 3 + ax;
       if (n[ax] < -(1 - 1e-6) * ln) side = ax;
     }
@@ -74,7 +81,8 @@ void addFaces(Polyhedron * poly, vertexList_c & vl, const cubeMesh::mesh_s & m, 
 
 } // namespace
 
-Polyhedron * cubePolyhedron(const voxel_c & v, double g, double r, bool fills, std::string & err)
+Polyhedron * cubePolyhedron(const voxel_c & v, double g, double r, bool fills, std::string & err,
+                            kanelEngraving_t * engraving)
 {
   int nx = v.getX(), ny = v.getY(), nz = v.getZ();
   std::vector<char> filled(nx * ny * nz, 0);
@@ -84,9 +92,25 @@ Polyhedron * cubePolyhedron(const voxel_c & v, double g, double r, bool fills, s
         filled[x + nx * (y + ny * z)] = v.getState(x, y, z) == voxel_c::VX_FILLED ? 1 : 0;
   cubeMesh::mesh_s mesh;
   if (!cubeMesh::generate(nx, ny, nz, filled, g, r, fills, mesh, err)) return 0;
+  size_t firstEngraved = mesh.tris.size() / 3;   /* none */
+  if (engraving) {
+    engraving->applied = false;
+    engraving->note.clear();
+    /* a shape that is no burr bar has no end to write on: nothing to say */
+    const kanelLabel_t label = kanelLabelPlacement(&v);
+    if (label.applicable) {
+      cubeMesh::mesh_s cut = mesh;
+      size_t first = 0;
+      if (engraveKanel(cut, label, engraving->number, engraving->depth, engraving->note, KANEL_ENGRAVE_SIZE, &first)) {
+        mesh = cut;
+        firstEngraved = first;
+        engraving->applied = true;
+      }
+    }
+  }
   Polyhedron * poly = new Polyhedron();
   vertexList_c vl(poly);
-  addFaces(poly, vl, mesh, v, g);
+  addFaces(poly, vl, mesh, v, g, firstEngraved);
   poly->finalize();
   return poly;
 }

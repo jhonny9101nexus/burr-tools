@@ -43,8 +43,14 @@ const double KANEL_ENGRAVE_SIZE = 1.4;
  * Returns false, with the reason in `err` and the mesh unchanged, when the label
  * is not applicable, the number or the depth is out of range, the end of the mesh
  * is not one plain rectangle, or the digits do not fit inside it.
+ *
+ * The triangles of the old mesh keep their order and come first; everything made
+ * for the engraved face (floor, walls, plain parts of the face) follows. When
+ * `firstNew` is given it gets the index of the first of those triangles, counted in
+ * triangles (not in indices).
  */
 bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int number,
-                  double depth, std::string & err, double size = KANEL_ENGRAVE_SIZE);
+                  double depth, std::string & err, double size = KANEL_ENGRAVE_SIZE,
+                  size_t * firstNew = nullptr);
 
 #endif

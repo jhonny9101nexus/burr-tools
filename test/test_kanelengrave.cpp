@@ -303,3 +303,150 @@ TEST_CASE("kanel engrave: a request that cannot be met leaves the mesh as it was
     REQUIRE(m.tris == original.tris);
   }
 }
+
+/* ---- the engraving in the polyhedron the 3D view and the STL export use ---- */
+
+#include "lib/cubepoly.h"
+#include "halfedge/polyhedron.h"
+#include "halfedge/volume.h"
+
+namespace {
+
+const double VIEW_GAP = 0.02, VIEW_BEVEL = 0.05;
+
+std::unique_ptr<Polyhedron> polyOf(const voxel_c & v, kanelEngraving_t * e) {
+  std::string err;
+  std::unique_ptr<Polyhedron> p(cubePolyhedron(v, VIEW_GAP, VIEW_BEVEL, true, err, e));
+  REQUIRE(p);
+  return p;
+}
+
+int axisFaces(const Polyhedron & p) {
+  int n = 0;
+  for (int i = 0; i < p.numFaces(); i++) if (p.face(i)->_fb_face >= 0) n++;
+  return n;
+}
+
+} // namespace
+
+TEST_CASE("kanel engrave poly: without a request the surface is the same as before", "[kanel][engrave][poly]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 0);
+  const cubeMesh::mesh_s m = meshOf(*v);
+
+  auto plain = polyOf(*v, nullptr);
+  REQUIRE(plain->numFaces() == (int)(m.tris.size() / 3));
+  REQUIRE(plain->numHoles() == 0);
+
+  /* a request on a shape that is no burr bar changes nothing and says nothing */
+  auto cube = makeVoxel(gt, 3, 3, 3);
+  cube->setAll(voxel_c::VX_FILLED);
+  kanelEngraving_t e;
+  e.number = 24;
+  auto none = polyOf(*cube, &e);
+  auto cubePlain = polyOf(*cube, nullptr);
+  REQUIRE_FALSE(e.applied);
+  REQUIRE(e.note.empty());
+  REQUIRE(none->numFaces() == cubePlain->numFaces());
+  REQUIRE(none->numVertices() == cubePlain->numVertices());
+}
+
+TEST_CASE("kanel engrave poly: the number is cut into the end the label names, in every placement", "[kanel][engrave][poly]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  const unsigned int trans = gt.getSymmetries()->getNumTransformationsMirror();
+
+  for (int L : { 6, 8 })
+    for (unsigned int t = 0; t < trans; t++) {
+      auto v = bar(gt, L, 0);
+      REQUIRE(v->transform(t));
+      const kanelLabel_t lab = kanelLabelPlacement(v.get());
+      REQUIRE(lab.applicable);
+
+      auto plain = polyOf(*v, nullptr);
+      kanelEngraving_t e;
+      e.number = 824; e.depth = 0.1;
+      auto cut = polyOf(*v, &e);
+      INFO("L " << L << " transformation " << t << " note: " << e.note);
+      REQUIRE(e.applied);
+      REQUIRE(e.note.empty());
+
+      /* the same engraving as on the bare mesh, so the polyhedron has what the mesh has */
+      cubeMesh::mesh_s m = meshOf(*v);
+      std::string err;
+      REQUIRE(engraveKanel(m, lab, 824, 0.1, err));
+      REQUIRE(cut->numFaces() == (int)(m.tris.size() / 3));
+      REQUIRE(cut->numHoles() == 0);
+      REQUIRE(cut->numHalfEdges() == 3 * cut->numFaces());
+
+      /* the volume taken out: the ink area times the depth */
+      const double want = inkArea(824) * KANEL_ENGRAVE_SIZE * KANEL_ENGRAVE_SIZE * 0.1;
+      REQUIRE_THAT((double)volume(*plain) - (double)volume(*cut), Catch::Matchers::WithinAbs(want, 2e-3));
+
+      /* the floor of the cut is on the end the label names: vertices at its depth exist
+       * on that end, and none at the same depth on the other end */
+      const double plane = endPlane(lab), floorAt = plane + (lab.endHigh ? -0.1 : 0.1);
+      const double otherPlane = (lab.endHigh ? lab.centre[lab.axis] - L : lab.centre[lab.axis] + L) + (lab.endHigh ? GAP : -GAP);
+      int onFloor = 0, onOtherFloor = 0;
+      for (int i = 0; i < cut->numVertices(); i++) {
+        const double h = cut->vertex(i)->position()[lab.axis];
+        if (std::fabs(h - floorAt) < 1e-4) onFloor++;
+        if (std::fabs(h - (otherPlane + (lab.endHigh ? 0.1 : -0.1))) < 1e-4) onOtherFloor++;
+      }
+      REQUIRE(onFloor > 0);
+      REQUIRE(onOtherFloor == 0);
+    }
+}
+
+TEST_CASE("kanel engrave poly: the number given is the one written, not the shape's own", "[kanel][engrave][poly]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 1);
+  auto plain = polyOf(*v, nullptr);
+
+  /* the same bar, two numbers: the cut has the area of the number that was asked for */
+  for (int number : { 24, 911 }) {
+    kanelEngraving_t e;
+    e.number = number; e.depth = 0.2;
+    auto cut = polyOf(*v, &e);
+    REQUIRE(e.applied);
+    const double want = inkArea(number) * KANEL_ENGRAVE_SIZE * KANEL_ENGRAVE_SIZE * 0.2;
+    REQUIRE_THAT((double)volume(*plain) - (double)volume(*cut), Catch::Matchers::WithinAbs(want, 2e-3));
+  }
+}
+
+TEST_CASE("kanel engrave poly: the faces keep a payload the 3D view can use", "[kanel][engrave][poly]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 2);
+  auto plain = polyOf(*v, nullptr);
+  kanelEngraving_t e;
+  e.number = 824;
+  auto cut = polyOf(*v, &e);
+  REQUIRE(e.applied);
+
+  /* every face names a cell of the voxel space */
+  for (int i = 0; i < cut->numFaces(); i++) {
+    REQUIRE(cut->face(i)->_fb_index < v->getX() * v->getY() * v->getZ());
+  }
+  /* the two triangles of the plain end face are the only axis faces that went; what was
+   * made for the cut is flagged like a bevel, not as a side of a cell */
+  REQUIRE(axisFaces(*cut) == axisFaces(*plain) - 2);
+}
+
+TEST_CASE("kanel engrave poly: a cut that cannot be made leaves the plain surface and says why", "[kanel][engrave][poly]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 0);
+  auto plain = polyOf(*v, nullptr);
+
+  kanelEngraving_t e;
+  e.number = 100000;   /* out of range */
+  auto p = polyOf(*v, &e);
+  REQUIRE_FALSE(e.applied);
+  REQUIRE_FALSE(e.note.empty());
+  REQUIRE(p->numFaces() == plain->numFaces());
+
+  kanelEngraving_t d;
+  d.number = 24; d.depth = 1.5;   /* too deep */
+  auto q = polyOf(*v, &d);
+  REQUIRE_FALSE(d.applied);
+  REQUIRE_FALSE(d.note.empty());
+  REQUIRE(q->numFaces() == plain->numFaces());
+}
