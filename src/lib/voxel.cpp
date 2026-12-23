@@ -21,6 +21,7 @@
 
 #include "voxel.h"
 #include "minkmesh.h"
+#include "cubepoly.h"
 
 #include "../tools/xml.h"
 
@@ -1137,6 +1138,16 @@ Polyhedron * voxel_c::getWireframeMesh(void) const
 Polyhedron * voxel_c::getFlatMesh(void) const
 {
   return getMeshInternal(0, 0, false);
+}
+
+Polyhedron * voxel_c::getSTLMeshEngraved(kanelEngraving_t * engraving) const
+{
+  /* the grids that are not made of cubes carry no Kanel number */
+  if (engraving) {
+    engraving->applied = false;
+    engraving->note.clear();
+  }
+  return getSTLMesh();
 }
 
 Polyhedron * voxel_c::getSTLMesh(void) const

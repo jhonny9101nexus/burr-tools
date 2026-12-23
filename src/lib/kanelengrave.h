@@ -32,6 +32,9 @@
 /** the number of cells of the face, in cell units, that the whole label takes up */
 const double KANEL_ENGRAVE_SIZE = 1.4;
 
+/** how deep the 3D view cuts the number, in cell units */
+const double KANEL_ENGRAVE_DEPTH = 0.1;
+
 /**
  * Engrave `number` (0 .. 99999) into the end face that `label` names, in the mesh
  * of the same bar. `label` is what kanelLabelPlacement() gave for the voxel the mesh

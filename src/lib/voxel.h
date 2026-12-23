@@ -33,6 +33,7 @@
 class xmlWriter_c;
 class xmlParser_c;
 class Polyhedron;
+struct kanelEngraving_t;
 
 /** \file voxel.h
  * Contains the voxel base class and the class that gets thrown on load errors
@@ -768,6 +769,15 @@ public:
    * a small gap between adjacent pieces of an assembly
    */
   virtual Polyhedron * getSTLMesh(void) const;
+
+  /**
+   * the same mesh as getSTLMesh(), with the Kanel number sunk into the end face of the
+   * bar when `engraving` asks for it (spec 004, see cubepoly.h). `engraving->applied`
+   * tells whether it is in. A grid that cannot engrave, a shape that is no burr bar or a
+   * cut that cannot be made gives exactly the mesh of getSTLMesh(). Without `engraving`
+   * it is getSTLMesh().
+   */
+  virtual Polyhedron * getSTLMeshEngraved(kanelEngraving_t * engraving) const;
 
   /**
    * this function must return a polygon that is the connecting face to the neighbour n for the

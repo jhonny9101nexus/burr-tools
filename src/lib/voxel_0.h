@@ -65,6 +65,7 @@ class voxel_0_c : public voxel_c {
     /* the 3D view's STL render style: the same lookup mesher as the STL
      * export, with the view's default bevel and offset (cubepoly.h) */
     Polyhedron * getSTLMesh(void) const override;
+    Polyhedron * getSTLMeshEngraved(kanelEngraving_t * engraving) const override;
 
   private:
 

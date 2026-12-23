@@ -401,12 +401,24 @@ void voxel_0_c::calculateSize(float * x, float * y, float * z) const {
 
 Polyhedron * voxel_0_c::getSTLMesh(void) const
 {
+  return getSTLMeshEngraved(nullptr);
+}
+
+Polyhedron * voxel_0_c::getSTLMeshEngraved(kanelEngraving_t * engraving) const
+{
   /* the rhombic and tetra-octa grids derive from this class but are not
-   * made of cubes: they have their own mesher, reached through the base */
-  if (getGridType()->getType() != gridType_c::GT_BRICKS) return voxel_c::getSTLMesh();
+   * made of cubes: they have their own mesher, reached through the base,
+   * and no Kanel number */
+  if (getGridType()->getType() != gridType_c::GT_BRICKS) {
+    if (engraving) {
+      engraving->applied = false;
+      engraving->note.clear();
+    }
+    return voxel_c::getSTLMesh();
+  }
   /* the base class's defaults, in cell units: bevel 0.05, offset 0.02 */
   std::string err;
-  Polyhedron * p = cubePolyhedron(*this, 0.02, 0.05, true, err);
+  Polyhedron * p = cubePolyhedron(*this, 0.02, 0.05, true, err, engraving);
   if (p) return p;
   /* cannot happen for these parameters; a draw path must not crash, so
    * say why and show the flat mesh of the edge-line style */

@@ -268,6 +268,10 @@ class voxelFrame_c : public Fl_Gl_Window {
       int labelNumber = 0;
       kanelLabel_t labelPos = {};
 
+      /* the number is cut into the mesh in poly (spec 004: STL and modern styles, with the
+       * checkbox on). Then the flat label is not drawn on top. Set where poly is made. */
+      bool engraved = false;
+
       /* The entry's own geometry bounds, in its local drawing units, before the
        * position, scale and centring transforms drawVoxelSpace() applies: a voxel
        * shape spans [0, calculateSize()], a mesh its vertices' bounding box. This
@@ -302,7 +306,11 @@ class voxelFrame_c : public Fl_Gl_Window {
 
     /* the modern style: its meshes, its see-through variable voxels, its
      * light and its background. None of these do anything in other styles. */
-    static void buildModernMeshes(shapeInfo * shape);
+    static void buildModernMeshes(shapeInfo * shape, bool engrave);
+
+    /* the STL-style mesh of a shape, with its Kanel number sunk into the end face when
+     * `engrave` is on and the shape has a label; sets shape->engraved */
+    static Polyhedron * stlMeshOf(shapeInfo * shape, bool engrave);
     bool hasVariableLayer(const shapeInfo & s) const;
     void drawVariableVoxels(const shapeInfo * shape) const;
     void setModernLight(void) const;

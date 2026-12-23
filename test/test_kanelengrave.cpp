@@ -450,3 +450,58 @@ TEST_CASE("kanel engrave poly: a cut that cannot be made leaves the plain surfac
   REQUIRE_FALSE(d.note.empty());
   REQUIRE(q->numFaces() == plain->numFaces());
 }
+
+/* ---- what the 3D view asks of the voxel: its STL-style mesh, engraved or not ---- */
+
+TEST_CASE("kanel engrave view: a bar's STL-style mesh comes engraved on request", "[kanel][engrave][view]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  for (int L : { 6, 8 })
+    for (unsigned int t : { 0u, 7u, 23u, 41u }) {
+      auto v = bar(gt, L, 0);
+      REQUIRE(v->transform(t));
+
+      std::unique_ptr<Polyhedron> plain(v->getSTLMesh());
+      std::unique_ptr<Polyhedron> none(v->getSTLMeshEngraved(nullptr));
+      REQUIRE(none->numFaces() == plain->numFaces());
+
+      kanelEngraving_t e;
+      e.number = 824; e.depth = KANEL_ENGRAVE_DEPTH;
+      std::unique_ptr<Polyhedron> cut(v->getSTLMeshEngraved(&e));
+      INFO("L " << L << " transformation " << t << " note: " << e.note);
+      REQUIRE(e.applied);
+      REQUIRE(cut->numFaces() > plain->numFaces());
+      REQUIRE(cut->numHoles() == 0);
+
+      /* the same surface the exporter's mesher gives for the same request */
+      kanelEngraving_t same;
+      same.number = 824; same.depth = KANEL_ENGRAVE_DEPTH;
+      std::unique_ptr<Polyhedron> direct(polyOf(*v, &same));
+      REQUIRE(cut->numFaces() == direct->numFaces());
+      REQUIRE_THAT((double)volume(*cut), Catch::Matchers::WithinAbs((double)volume(*direct), 1e-4));
+    }
+}
+
+TEST_CASE("kanel engrave view: what is no bar, or no cube grid, comes out as it always did", "[kanel][engrave][view]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto cube = makeVoxel(gt, 3, 3, 3);
+  cube->setAll(voxel_c::VX_FILLED);
+  kanelEngraving_t e;
+  e.number = 24;
+  std::unique_ptr<Polyhedron> a(cube->getSTLMesh()), b(cube->getSTLMeshEngraved(&e));
+  REQUIRE_FALSE(e.applied);
+  REQUIRE(b->numFaces() == a->numFaces());
+
+  gridType_c rh(gridType_c::GT_RHOMBIC);
+  auto r = makeVoxel(rh, 4, 4, 4);
+  for (unsigned int x = 0; x < 4; x++)
+    for (unsigned int y = 0; y < 4; y++)
+      for (unsigned int z = 0; z < 4; z++)
+        if (r->validCoordinate(x, y, z)) r->setState(x, y, z, voxel_c::VX_FILLED);
+  /* a control that means something: the shape has cells, so the mesher really runs */
+  REQUIRE(r->countState(voxel_c::VX_FILLED) > 0);
+  kanelEngraving_t f;
+  f.number = 24;
+  std::unique_ptr<Polyhedron> c(r->getSTLMesh()), d(r->getSTLMeshEngraved(&f));
+  REQUIRE_FALSE(f.applied);
+  REQUIRE(d->numFaces() == c->numFaces());
+}

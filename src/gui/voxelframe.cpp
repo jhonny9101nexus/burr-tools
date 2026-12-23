@@ -35,6 +35,8 @@
 #include "../lib/assembly.h"
 #include "../lib/disasmtomoves.h"
 #include "../lib/solution.h"
+#include "../lib/cubepoly.h"
+#include "../lib/kanelengrave.h"
 
 #include "../halfedge/polyhedron.h"
 
@@ -514,6 +516,7 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
     if (!shape->poly)
     {
       shape->polyVar.reset();
+      shape->engraved = false;
 
       if (shape->mode == gridline)
       {
@@ -525,11 +528,11 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
       }
       else if (curStyle == styleSTL)
       {
-        shape->poly = shape->shape->getSTLMesh();
+        shape->poly = stlMeshOf(shape, showKanel);
       }
       else if (curStyle == styleModern)
       {
-        buildModernMeshes(shape);
+        buildModernMeshes(shape, showKanel);
       }
       else
       {
@@ -734,10 +737,27 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
  * layers of the pieces. */
 static const unsigned int variableLayer = 0xFFFFFFFF;
 
+Polyhedron * voxelFrame_c::stlMeshOf(shapeInfo * shape, bool engrave) {
+
+  shape->engraved = false;
+
+  if (!engrave || !shape->hasLabel)
+    return shape->shape->getSTLMesh();
+
+  /* the number of the table row (a placed mirror piece writes its row's number), the
+   * end and the reading direction of the piece as it lies */
+  kanelEngraving_t e;
+  e.number = shape->labelNumber;
+  e.depth = KANEL_ENGRAVE_DEPTH;
+  Polyhedron * p = shape->shape->getSTLMeshEngraved(&e);
+  shape->engraved = e.applied;
+  return p;
+}
+
 /* The fixed and the variable voxels are meshed as two solids, each from a copy
  * of the shape that holds only those voxels: the bevel mesher takes the filled
  * voxels and would leave the variable ones out. */
-void voxelFrame_c::buildModernMeshes(shapeInfo * shape) {
+void voxelFrame_c::buildModernMeshes(shapeInfo * shape, bool engrave) {
 
   auto mesh = [](const voxel_c * v) -> Polyhedron * {
     return v->countState(voxel_c::VX_FILLED) ? v->getSTLMesh() : new Polyhedron();
@@ -746,7 +766,7 @@ void voxelFrame_c::buildModernMeshes(shapeInfo * shape) {
   const voxel_c * vx = shape->shape;
 
   if (vx->countState(voxel_c::VX_VARIABLE) == 0) {
-    shape->poly = mesh(vx);
+    shape->poly = vx->countState(voxel_c::VX_FILLED) ? stlMeshOf(shape, engrave) : new Polyhedron();
     return;
   }
 
@@ -1272,6 +1292,10 @@ void voxelFrame_c::drawKanelLabel(const shapeInfo * s) const {
   if (!showKanel || !s->hasLabel || !s->shape || s->mode != normal || s->a <= 0)
     return;
 
+  /* in the styles that cut the number into the mesh it is already there */
+  if (s->engraved)
+    return;
+
   GLint renderMode;
   glGetIntegerv(GL_RENDER_MODE, &renderMode);
   if (renderMode != GL_RENDER)
@@ -1315,7 +1339,32 @@ void voxelFrame_c::setSpaceKanel(unsigned int nr, int number) {
 }
 
 void voxelFrame_c::setShowKanel(bool on) {
-  showKanel = on;
+
+  if (showKanel != on) {
+    showKanel = on;
+
+    /* the styles that cut the number into the mesh need the meshes of the pieces with a
+     * number made again (and their display lists); in the others the flat label is
+     * drawn on top and nothing has to be rebuilt */
+    if (curStyle == styleSTL || curStyle == styleModern) {
+      for (unsigned int nr = 0; nr < shapes.size(); nr++) {
+        shapeInfo & s = shapes[nr];
+        if (!s.shape || !s.hasLabel || s.mode == gridline)
+          continue;
+        if (s.list) {
+          glDeleteLists(s.list, 1);
+          s.list = 0;
+        }
+        if (s.poly) {
+          delete s.poly;
+          s.poly = 0;
+          delete s.pickPoly;
+          s.pickPoly = 0;
+        }
+      }
+    }
+  }
+
   redraw();
 }
 
