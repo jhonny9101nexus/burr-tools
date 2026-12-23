@@ -57,6 +57,9 @@
 #include "gl2ps.h"
 #include "theme.h"
 
+/* how much of the face colour the floor of an engraved number keeps */
+static const float ENGRAVE_FLOOR_SHADE = 0.55f;
+
 voxelFrame_c::voxelFrame_c(int x,int y,int w,int h) :
   Fl_Gl_Window(x,y,w,h),
   curAssembly(0),
@@ -626,16 +629,25 @@ void voxelFrame_c::drawShape(shapeInfo * shape) {
 
         glBegin(GL_TRIANGLES);
 
-        if (   colors == paletteColor
-            && f->_color > 0 && f->_color <= palette.size()
-            && !(f->_flags & FF_VARIABLE_FACE))
-            glColor4f(palette[f->_color-1].r, palette[f->_color-1].g, palette[f->_color-1].b, alpha);
-        else if (f->_flags & FF_VARIABLE_FACE)
-          glColor4f(0, 0, 0, alpha);
-        else if (f->_flags & FF_COLOR_LIGHT && checker)
-          glColor4f(lr, lg, lb, alpha);
-        else
-          glColor4f(dr, dg, db, alpha);
+        {
+          float cr, cg, cb;
+          if (   colors == paletteColor
+              && f->_color > 0 && f->_color <= palette.size()
+              && !(f->_flags & FF_VARIABLE_FACE)) {
+            cr = palette[f->_color-1].r; cg = palette[f->_color-1].g; cb = palette[f->_color-1].b;
+          } else if (f->_flags & FF_VARIABLE_FACE) {
+            cr = cg = cb = 0;
+          } else if (f->_flags & FF_COLOR_LIGHT && checker) {
+            cr = lr; cg = lg; cb = lb;
+          } else {
+            cr = dr; cg = dg; cb = db;
+          }
+          /* the floor of the engraved number: darker than the face so the digits read */
+          if (f->_flags & FF_ENGRAVE_FLOOR) {
+            cr *= ENGRAVE_FLOOR_SHADE; cg *= ENGRAVE_FLOOR_SHADE; cb *= ENGRAVE_FLOOR_SHADE;
+          }
+          glColor4f(cr, cg, cb, alpha);
+        }
 
         Face::const_edge_circulator e = f->begin();
         Face::const_edge_circulator sentinel = e;

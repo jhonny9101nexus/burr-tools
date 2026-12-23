@@ -20,7 +20,14 @@ namespace {
  * voxel and side (getNeighbor numbering: 0..2 = -x -y -z, 3..5 = +x +y
  * +z) and the checkerboard bit */
 void addFaces(Polyhedron * poly, vertexList_c & vl, const cubeMesh::mesh_s & m, const voxel_c & v, double g,
-              size_t firstEngraved) {
+              size_t firstEngraved, int engAxis = 0, bool engHigh = true) {
+  /* the engraving's face plane: the outermost coordinate its triangles reach along the
+   * label axis. Triangles lying flat further in are the floor of the hole */
+  double facePlane = engHigh ? -1e300 : 1e300;
+  for (size_t t = firstEngraved * 3; t < m.tris.size(); t++) {
+    const double h = engAxis == 0 ? m.verts[m.tris[t]].x : engAxis == 1 ? m.verts[m.tris[t]].y : m.verts[m.tris[t]].z;
+    facePlane = engHigh ? std::max(facePlane, h) : std::min(facePlane, h);
+  }
   int nx = v.getX(), ny = v.getY(), nz = v.getZ();
   for (unsigned t = 0; t + 2 < m.tris.size(); t += 3) {
     const cubeMesh::vec3 & a = m.verts[m.tris[t]], & b = m.verts[m.tris[t + 1]], & c = m.verts[m.tris[t + 2]];
@@ -42,6 +49,10 @@ void addFaces(Polyhedron * poly, vertexList_c & vl, const cubeMesh::mesh_s & m, 
       if (n[ax] < -(1 - 1e-6) * ln) side = ax;
     }
     f->_fb_face = -1; f->_fb_index = 0; f->_flags = 0;
+    if (engraved && ln > 0 && std::fabs(std::fabs(n[engAxis]) - ln) < 1e-6 * ln) {
+      const double h = engAxis == 0 ? a.x : engAxis == 1 ? a.y : a.z;
+      if (std::fabs(h - facePlane) > 1e-6) f->_flags |= FF_ENGRAVE_FLOOR;
+    }
     /* the voxel this face belongs to (the 3D view removes it on a click):
      * a side's face plane is cell + 1 - g (positive side) or cell + g
      * (negative), the other two coordinates from the centroid; a bevel
@@ -93,6 +104,7 @@ Polyhedron * cubePolyhedron(const voxel_c & v, double g, double r, bool fills, s
   cubeMesh::mesh_s mesh;
   if (!cubeMesh::generate(nx, ny, nz, filled, g, r, fills, mesh, err)) return 0;
   size_t firstEngraved = mesh.tris.size() / 3;   /* none */
+  int engAxis = 0; bool engHigh = true;
   if (engraving) {
     engraving->applied = false;
     engraving->note.clear();
@@ -104,13 +116,14 @@ Polyhedron * cubePolyhedron(const voxel_c & v, double g, double r, bool fills, s
       if (engraveKanel(cut, label, engraving->number, engraving->depth, engraving->note, KANEL_ENGRAVE_SIZE, &first)) {
         mesh = cut;
         firstEngraved = first;
+        engAxis = label.axis; engHigh = label.endHigh;
         engraving->applied = true;
       }
     }
   }
   Polyhedron * poly = new Polyhedron();
   vertexList_c vl(poly);
-  addFaces(poly, vl, mesh, v, g, firstEngraved);
+  addFaces(poly, vl, mesh, v, g, firstEngraved, engAxis, engHigh);
   poly->finalize();
   return poly;
 }

@@ -817,5 +817,6 @@ public:
 #define FF_OFFSET_FACE    0x20 // the face is added because the polyhedron has an offset
 #define FF_PROCESSED_FACE 0x40 // tags faces already processed by the polygon fill routine
 #define FF_INSIDE_FACE    0x80 // tags faces already processed by the polygon fill routine
+#define FF_ENGRAVE_FLOOR  0x100 // the floor of the engraved Kanel number: the 3D view draws it darker (spec 004)
 
 #endif

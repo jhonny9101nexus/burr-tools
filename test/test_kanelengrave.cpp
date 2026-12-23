@@ -431,6 +431,53 @@ TEST_CASE("kanel engrave poly: the faces keep a payload the 3D view can use", "[
   REQUIRE(axisFaces(*cut) == axisFaces(*plain) - 2);
 }
 
+TEST_CASE("kanel engrave poly: the floor of the cut is flagged so the 3D view can darken it", "[kanel][engrave][poly][floor]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  const unsigned int trans = gt.getSymmetries()->getNumTransformationsMirror();
+
+  for (int L : { 6, 8 })
+    for (unsigned int t : { 0u, 7u, 23u, 41u }) {
+      if (t >= trans) continue;
+      auto v = bar(gt, L, 0);
+      REQUIRE(v->transform(t));
+      const kanelLabel_t lab = kanelLabelPlacement(v.get());
+      REQUIRE(lab.applicable);
+      INFO("L " << L << " transformation " << t);
+
+      /* nothing is flagged on a plain surface */
+      auto plain = polyOf(*v, nullptr);
+      for (int i = 0; i < plain->numFaces(); i++) REQUIRE((plain->face(i)->_flags & FF_ENGRAVE_FLOOR) == 0);
+
+      kanelEngraving_t e;
+      e.number = 824; e.depth = 0.1;
+      auto cut = polyOf(*v, &e);
+      REQUIRE(e.applied);
+
+      const double floorAt = endPlane(lab) + (lab.endHigh ? -0.1 : 0.1);
+      double area = 0;
+      int flagged = 0;
+      for (int i = 0; i < cut->numFaces(); i++) {
+        const Face * f = cut->face(i);
+        if (!(f->_flags & FF_ENGRAVE_FLOOR)) continue;
+        flagged++;
+        Face::const_edge_circulator c = f->begin();
+        Vector3Df p[3];
+        for (int k = 0; k < 3; k++, ++c) {
+          p[k] = (*c)->dst()->position();
+          /* on the floor plane ... */
+          REQUIRE(std::fabs(p[k][lab.axis] - floorAt) < 1e-4);
+        }
+        /* ... looking out of the bar's end */
+        REQUIRE((f->normal()[lab.axis] > 0) == lab.endHigh);
+        Vector3Df cr = (p[1] - p[0]).crossProduct(p[2] - p[0]);
+        area += 0.5 * cr.module();
+      }
+      /* and it is all of the floor: the ink area */
+      REQUIRE(flagged > 0);
+      REQUIRE_THAT(area, Catch::Matchers::WithinAbs(inkArea(824) * KANEL_ENGRAVE_SIZE * KANEL_ENGRAVE_SIZE, 2e-3));
+    }
+}
+
 TEST_CASE("kanel engrave poly: a cut that cannot be made leaves the plain surface and says why", "[kanel][engrave][poly]") {
   gridType_c gt(gridType_c::GT_BRICKS);
   auto v = bar(gt, 6, 0);
