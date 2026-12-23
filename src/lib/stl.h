@@ -21,6 +21,7 @@
 #ifndef __STL_H__
 #define __STL_H__
 
+#include <string>
 #include <vector>
 
 #include <stdio.h>
@@ -95,6 +96,10 @@ class stlExporter_c {
     bool getBinaryMode(void) { return binaryMode; }
 
     virtual Polyhedron * getMesh(const voxel_c & v) const = 0;
+
+    /** a remark about the last getMesh()/write() that is no error: something was asked
+     * for and could not be done in full, or only with a warning. Empty when there is none. */
+    virtual std::string getNote(void) const { return std::string(); }
 
   private:
 

@@ -91,6 +91,15 @@ std::vector<kanelQuad_t> kanelLabelQuads(int number) {
   return q;
 }
 
+double kanelThinnestStroke(int number) {
+  double thin = 0;
+  for (const kanelQuad_t & r : kanelLabelQuads(number)) {
+    const double s = std::min((double)(r.x1 - r.x0), (double)(r.y1 - r.y0));
+    if (thin == 0 || s < thin) thin = s;
+  }
+  return thin;
+}
+
 bool kanelLabelIsLight(float pieceR, float pieceG, float pieceB) {
   /* Rec. 709 luminance; a dark piece gets a light label and the other way round. */
   return 0.2126f * pieceR + 0.7152f * pieceG + 0.0722f * pieceB < 0.5f;

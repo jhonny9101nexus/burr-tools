@@ -460,7 +460,7 @@ TEST_CASE("stl export: writing to a path that cannot be opened raises rather tha
 TEST_CASE("stl export: every parameter round-trips through its setter and reader", "[stl][params]") {
   stlExporter_0_c exp;
 
-  REQUIRE(exp.numParameters() == 6);
+  REQUIRE(exp.numParameters() == 9);
 
   for (unsigned int i = 0; i < exp.numParameters(); i++) {
     INFO("parameter " << i << " (" << exp.getParameterName(i) << ")");

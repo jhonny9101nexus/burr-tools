@@ -62,12 +62,12 @@ void sortUnique(std::vector<double> & v) {
 bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int number,
                   double depth, std::string & err, double size, size_t * firstNew)
 {
-  if (!label.applicable) { err = "the bar has no Kanel label"; return false; }
-  if (number < 0 || number > 99999) { err = "the Kanel number is out of range"; return false; }
-  if (!(depth > 0 && depth < 1)) { err = "the engraving depth must be between 0 and 1 cell"; return false; }
-  if (!(size > 0)) { err = "the size of the label must be positive"; return false; }
+  if (!label.applicable) { err = "la barra no lleva número Känel"; return false; }
+  if (number < 0 || number > 99999) { err = "el número Känel está fuera de rango"; return false; }
+  if (!(depth > 0 && depth < 1)) { err = "la profundidad del grabado debe estar entre 0 y 1 celda"; return false; }
+  if (!(size > 0)) { err = "el tamaño del número debe ser positivo"; return false; }
   const std::vector<kanelQuad_t> quads = kanelLabelQuads(number);
-  if (quads.empty()) { err = "the Kanel number has no digits"; return false; }
+  if (quads.empty()) { err = "el número Känel no tiene cifras"; return false; }
 
   const int axis = label.axis, pa = (axis + 1) % 3, pb = (axis + 2) % 3;
   const double outward = label.endHigh ? 1.0 : -1.0;
@@ -79,7 +79,7 @@ bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int numbe
     plane = label.endHigh ? std::max(plane, c) : std::min(plane, c);
   }
   if (mesh.verts.empty() || std::fabs(plane - label.centre[axis]) > 0.5) {
-    err = "the label does not belong to this mesh";
+    err = "el número no pertenece a esta malla";
     return false;
   }
 
@@ -100,7 +100,7 @@ bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int numbe
                         - (coordOf(*v[2], pa) - coordOf(*v[0], pa)) * (coordOf(*v[1], pb) - coordOf(*v[0], pb))) / 2;
   }
   if (endTris.empty() || std::fabs(faceArea - (face.a1 - face.a0) * (face.b1 - face.b0)) > 1e-9) {
-    err = "the end of the bar is not one plain rectangle";
+    err = "el extremo de la barra no es un rectángulo liso";
     return false;
   }
 
@@ -124,7 +124,7 @@ bool engraveKanel(cubeMesh::mesh_s & mesh, const kanelLabel_t & label, int numbe
   }
   const double margin = 1e-6;
   if (!(win.a0 > face.a0 + margin && win.a1 < face.a1 - margin && win.b0 > face.b0 + margin && win.b1 < face.b1 - margin)) {
-    err = "the digits do not fit inside the end face";
+    err = "las cifras no caben en la cara del extremo";
     return false;
   }
 

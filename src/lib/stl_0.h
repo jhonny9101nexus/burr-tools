@@ -28,10 +28,12 @@ class stlExporter_0_c : public stlExporter_c {
 
   public:
 
-    stlExporter_0_c(void) : bevel(0.3), cube_scale(10), cube_scale_y(0), cube_scale_z(0), shrink(0.01), interiorChamfers(true) {}
+    stlExporter_0_c(void) : bevel(0.3), cube_scale(10), cube_scale_y(0), cube_scale_z(0), shrink(0.01), interiorChamfers(true),
+      engrave(false), engraveDepth(0.1), minStroke(0.4) {}
 
     virtual Polyhedron * getMesh(const voxel_c & v) const;
-    virtual unsigned int numParameters(void) const { return 6; }
+    virtual unsigned int numParameters(void) const { return 9; }
+    virtual std::string getNote(void) const { return note; }
     virtual const char * getParameterName(unsigned int idx) const;
     virtual double getParameter(unsigned int idx) const;
     virtual void setParameter(unsigned int idx, double value);
@@ -46,6 +48,10 @@ class stlExporter_0_c : public stlExporter_c {
     double cube_scale_z;  // unit size in z direction, 0 = same as cube_scale
     double shrink;
     bool interiorChamfers;   // chamfer the concave edges too
+    bool engrave;            // cut the Kanel number into the end of a burr bar (spec 004)
+    double engraveDepth;     // how deep, in cells
+    double minStroke;        // thinnest stroke of the number that is still printable, in output units
+    mutable std::string note;   // what getMesh() has to say about the last mesh
 
     /* the cube grid: the per-vertex lookup mesher (cubepoly.h); the
      * other grids: the Minkowski mesher (minkmesh.h); scale_y/scale_z as

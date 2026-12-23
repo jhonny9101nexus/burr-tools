@@ -552,3 +552,167 @@ TEST_CASE("kanel engrave view: what is no bar, or no cube grid, comes out as it 
   REQUIRE_FALSE(f.applied);
   REQUIRE(d->numFaces() == c->numFaces());
 }
+
+/* ---- the exported STL (spec 004, commit 5) ---- */
+
+#include "stl_reader.h"
+#include "lib/stl_0.h"
+
+#include <cstdio>
+#include <filesystem>
+
+namespace {
+
+/* parameter numbers of the cube exporter */
+const unsigned int P_ENGRAVE = 6, P_DEPTH = 7, P_MINSTROKE = 8;
+
+std::unique_ptr<Polyhedron> exported(stlExporter_0_c & exp, const voxel_c & v) {
+  return std::unique_ptr<Polyhedron>(exp.getMesh(v));
+}
+
+/* the file the exporter writes, read back; every edge must belong to two triangles */
+bool closedSurface(const StlMesh & m) {
+  std::map<std::array<long long, 6>, int> edges;
+  auto key = [](const float * p) {
+    return std::array<long long, 3>{ std::llround(p[0] * 1000.0), std::llround(p[1] * 1000.0), std::llround(p[2] * 1000.0) };
+  };
+  for (const StlTriangle & t : m.triangles)
+    for (int i = 0; i < 3; i++) {
+      auto a = key(t.vertex[i]), b = key(t.vertex[(i + 1) % 3]);
+      /* a directed edge a->b counts +1, b->a counts -1: a closed, consistently wound surface sums to 0 */
+      const bool fwd = a < b;
+      std::array<long long, 6> k = fwd ? std::array<long long, 6>{ a[0], a[1], a[2], b[0], b[1], b[2] }
+                                       : std::array<long long, 6>{ b[0], b[1], b[2], a[0], a[1], a[2] };
+      edges[k] += fwd ? 1 : -1;
+    }
+  for (auto & e : edges) if (e.second != 0) return false;
+  return true;
+}
+
+} // namespace
+
+TEST_CASE("kanel stl: the strokes of the digits are as thin as the spec says", "[kanel][stl]") {
+  /* the table of spec 004: thinnest stroke in cells, at the size of the label on the face */
+  struct { int number; double cells; } rows[] = { { 8, 0.196 }, { 24, 0.140 }, { 824, 0.089 }, { 6824, 0.065 }, { 12345, 0.059 } };
+  for (auto & r : rows) {
+    INFO("number " << r.number);
+    REQUIRE_THAT(kanelThinnestStroke(r.number) * KANEL_ENGRAVE_SIZE, Catch::Matchers::WithinAbs(r.cells, 1e-3));
+  }
+  REQUIRE(kanelThinnestStroke(-1) == 0);
+}
+
+TEST_CASE("kanel stl: the engraving has its own options and is off by default", "[kanel][stl]") {
+  stlExporter_0_c exp;
+  REQUIRE(exp.numParameters() == 9);
+  REQUIRE(exp.getParameter(P_ENGRAVE) == 0);
+  REQUIRE(exp.getParameterType(P_ENGRAVE) == stlExporter_c::PAR_TYP_SWITCH);
+  REQUIRE(exp.getParameter(P_DEPTH) == KANEL_ENGRAVE_DEPTH);
+  REQUIRE(exp.getParameter(P_MINSTROKE) > 0);
+
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 0);
+  auto off = exported(exp, *v);
+  REQUIRE(exp.getNote().empty());
+
+  /* off: exactly the surface cubePolyhedron gives without a request */
+  std::string err;
+  std::unique_ptr<Polyhedron> plain(cubePolyhedron(*v, exp.getParameter(4) / exp.getParameter(0),
+                                                   exp.getParameter(3) / exp.getParameter(0), true, err));
+  REQUIRE(plain);
+  REQUIRE(off->numFaces() == plain->numFaces());
+
+  exp.setParameter(P_ENGRAVE, 1);
+  auto on = exported(exp, *v);
+  REQUIRE(on->numFaces() > off->numFaces());
+  REQUIRE(on->numHoles() == 0);
+}
+
+TEST_CASE("kanel stl: the volume taken out is the number's area times the depth, in the units of the file", "[kanel][stl]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  for (unsigned int t : { 0u, 7u, 23u, 41u }) {
+    auto v = bar(gt, 8, 0);
+    REQUIRE(v->transform(t));
+    const int number = kanelClassify(v.get()).kanel;
+    stlExporter_0_c exp;
+    exp.setParameter(0, 9);              /* the printed cell: 9 mm */
+    auto plain = exported(exp, *v);
+    exp.setParameter(P_ENGRAVE, 1);
+    exp.setParameter(P_DEPTH, 0.1);
+    auto cut = exported(exp, *v);
+    INFO("transformation " << t << " number " << number);
+    const double want = inkArea(number) * KANEL_ENGRAVE_SIZE * KANEL_ENGRAVE_SIZE * 0.1 * 9 * 9 * 9;
+    REQUIRE_THAT((double)volume(*plain) - (double)volume(*cut), Catch::Matchers::WithinAbs(want, want * 2e-3 + 1e-3));
+  }
+}
+
+TEST_CASE("kanel stl: the file written, read back, is a closed surface with the number cut in", "[kanel][stl]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 2);
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "btk_engrave_stl";
+  std::filesystem::create_directories(dir);
+  const std::string plainFile = (dir / "plain.stl").string(), cutFile = (dir / "cut.stl").string();
+
+  for (bool binary : { true, false }) {
+    stlExporter_0_c exp;
+    exp.setBinaryMode(binary);
+    exp.write(plainFile.c_str(), *v);
+    exp.setParameter(P_ENGRAVE, 1);
+    exp.write(cutFile.c_str(), *v);
+    const std::string a = slurp(plainFile), c = slurp(cutFile);
+    const StlMesh plain = binary ? readBinaryStl(a) : readAsciiStl(a);
+    const StlMesh cut = binary ? readBinaryStl(c) : readAsciiStl(c);
+    INFO(std::string(binary ? "binary" : "ascii"));
+    REQUIRE(cut.triangles.size() > plain.triangles.size());
+    REQUIRE(stlVolume(cut) < stlVolume(plain));
+    REQUIRE(stlVolume(cut) > 0);
+    if (binary) REQUIRE(closedSurface(cut));
+  }
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("kanel stl: what cannot be engraved is exported plain, with a note", "[kanel][stl]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  stlExporter_0_c exp;
+  exp.setParameter(P_ENGRAVE, 1);
+
+  /* no burr bar: nothing to write on */
+  auto cube = makeVoxel(gt, 3, 3, 3);
+  cube->setAll(voxel_c::VX_FILLED);
+  auto got = exported(exp, *cube);
+  exp.setParameter(P_ENGRAVE, 0);
+  auto plain = exported(exp, *cube);
+  REQUIRE(got->numFaces() == plain->numFaces());
+  REQUIRE(exp.getNote().empty());   /* the plain run clears the note */
+  exp.setParameter(P_ENGRAVE, 1);
+  exported(exp, *cube);
+  REQUIRE_FALSE(exp.getNote().empty());
+
+  /* a depth that does not fit in the cell: plain surface and a note, not an exception */
+  auto v = bar(gt, 6, 0);
+  exp.setParameter(P_DEPTH, 1.5);
+  auto deep = exported(exp, *v);
+  REQUIRE_FALSE(exp.getNote().empty());
+  exp.setParameter(P_ENGRAVE, 0);
+  REQUIRE(deep->numFaces() == exported(exp, *v)->numFaces());
+}
+
+TEST_CASE("kanel stl: a stroke thinner than the minimum is engraved anyway, with a warning", "[kanel][stl]") {
+  gridType_c gt(gridType_c::GT_BRICKS);
+  auto v = bar(gt, 6, 0);
+  const int number = kanelClassify(v.get()).kanel;
+  const double stroke = kanelThinnestStroke(number) * KANEL_ENGRAVE_SIZE * 9;   /* mm at a 9 mm cell */
+
+  stlExporter_0_c exp;
+  exp.setParameter(0, 9);
+  exp.setParameter(P_ENGRAVE, 1);
+
+  exp.setParameter(P_MINSTROKE, stroke * 0.5);
+  auto fine = exported(exp, *v);
+  REQUIRE(exp.getNote().empty());
+
+  exp.setParameter(P_MINSTROKE, stroke * 2);
+  auto thin = exported(exp, *v);
+  REQUIRE_FALSE(exp.getNote().empty());
+  REQUIRE(thin->numFaces() == fine->numFaces());   /* the same engraving, the user is only told */
+}

@@ -28,6 +28,10 @@ std::vector<kanelQuad_t> kanelLabelQuads(int number);
 
 /* True when the label should be drawn light (the piece colour is dark),
  * false when it should be drawn dark. Colour channels in 0 .. 1. */
+/* The thinnest stroke of the digits of "number", in the local frame above (so, times
+ * the size of the label, in cells). 0 when there are no digits. */
+double kanelThinnestStroke(int number);
+
 bool kanelLabelIsLight(float pieceR, float pieceG, float pieceB);
 
 #endif

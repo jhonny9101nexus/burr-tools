@@ -202,12 +202,16 @@ void stlExportSolution_c::cb_Export(void)
 
   /* export */
   int exported = 0, errors = 0;
+  std::string notes;
 
   for (size_t i = 0; i < entries.size(); i++) {
     voxel_c * v = puzzle->getShape(entries[i].shapeId);
     try {
       stl->write(entries[i].fname.c_str(), *v);
       exported++;
+      if (!stl->getNote().empty()) {
+        notes += entries[i].fname + ": " + stl->getNote() + "\n";
+      }
     } catch (stlException_c e) {
       fl_message("Error al exportar %s:\n%s", entries[i].fname.c_str(), e.comment);
       errors++;
@@ -223,6 +227,8 @@ void stlExportSolution_c::cb_Export(void)
   else
     snprintf(msg, 300, "Listo — se exportaron %d tipo(s) de pieza, %d error(es).", exported, errors);
   status->copy_label(msg);
+  if (!notes.empty())
+    fl_message("%s", notes.c_str());
 }
 
 /* ---------- constructor ------------------------------------------------ */

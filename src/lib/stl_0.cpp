@@ -23,11 +23,16 @@
 #include "voxel.h"
 #include "gridtype.h"
 #include "cubepoly.h"
+#include "kanel.h"
+#include "kanelengrave.h"
+#include "kanelglyphs.h"
 #include "minkmesh.h"
 
 #include "../halfedge/polyhedron.h"
 #include "../halfedge/modifiers.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <string>
 #include <memory>
 
@@ -43,8 +48,34 @@
 Polyhedron * stlExporter_0_c::getCubeMesh(const voxel_c & v, double scale_y, double scale_z) const
 {
   static std::string why;                        /* stlException_c keeps a pointer */
-  Polyhedron * poly = cubePolyhedron(v, shrink / cube_scale, bevel / cube_scale, interiorChamfers, why);
+  kanelEngraving_t engraving;
+  bool wanted = false;
+  if (engrave) {
+    const kanelInfo_t info = kanelClassify(&v);
+    if (info.applicable) {
+      wanted = true;
+      engraving.number = info.kanel;
+      engraving.depth = engraveDepth;
+    } else
+      note = "La forma no es una barra de burr estándar: no se grabó el número Känel.";
+  }
+  Polyhedron * poly = cubePolyhedron(v, shrink / cube_scale, bevel / cube_scale, interiorChamfers, why, wanted ? &engraving : nullptr);
   if (!poly) throw stlException_c(why.c_str());
+  if (wanted) {
+    if (!engraving.applied)
+      note = "No se grabó el número Känel: " + engraving.note;
+    else {
+      /* the thinnest stroke in output units; the smallest of the three unit sizes, to be safe */
+      const double sy = cube_scale_y > Epsilon ? cube_scale_y : cube_scale, sz = cube_scale_z > Epsilon ? cube_scale_z : cube_scale;
+      const double stroke = kanelThinnestStroke(engraving.number) * KANEL_ENGRAVE_SIZE * std::min(cube_scale, std::min(sy, sz));
+      if (stroke < minStroke) {
+        char buf[200];
+        snprintf(buf, sizeof buf, "El trazo más fino del número %d mide %.2f, por debajo del mínimo de %.2f: puede no imprimirse bien.",
+                 engraving.number, stroke, minStroke);
+        note = buf;
+      }
+    }
+  }
   scalePolyhedron(*poly, cube_scale, scale_y, scale_z);
   return poly;
 }
@@ -62,6 +93,7 @@ Polyhedron * stlExporter_0_c::getMinkowskiMesh(const voxel_c & v, double scale_y
 
 Polyhedron * stlExporter_0_c::getMesh(const voxel_c & v) const
 {
+  note.clear();
   if (v.countState(voxel_c::VX_VARIABLE)) throw stlException_c("Shapes with variable voxels cannot be exported");
   if (cube_scale < Epsilon) throw stlException_c("Unit size too small");
   if (cube_scale_y < 0 || (cube_scale_y > 0 && cube_scale_y < Epsilon)) throw stlException_c("Unit size y too small");
@@ -75,8 +107,10 @@ Polyhedron * stlExporter_0_c::getMesh(const voxel_c & v) const
 
   if (v.getGridType()->getType() == gridType_c::GT_BRICKS)
     return getCubeMesh(v, scale_y, scale_z);
-  if (minkMesh::handles(v))
+  if (minkMesh::handles(v)) {
+    if (engrave) note = "El número Känel solo se graba en la rejilla de cubos.";
     return getMinkowskiMesh(v, scale_y, scale_z);
+  }
 
   throw stlException_c("No mesher for this grid");
 }
@@ -92,6 +126,9 @@ const char * stlExporter_0_c::getParameterName(unsigned int idx) const
     case 3: return "Bevel";
     case 4: return "Offset";
     case 5: return "Interior chamfers";
+    case 6: return "Grabar número Känel";
+    case 7: return "Profundidad del grabado";
+    case 8: return "Trazo mínimo";
     default: return 0;
   }
 }
@@ -106,6 +143,9 @@ double stlExporter_0_c::getParameter(unsigned int idx) const
     case 3: return bevel;
     case 4: return shrink;
     case 5: return interiorChamfers ? 1 : 0;
+    case 6: return engrave ? 1 : 0;
+    case 7: return engraveDepth;
+    case 8: return minStroke;
     default: return 0;
   }
 }
@@ -120,6 +160,9 @@ void stlExporter_0_c::setParameter(unsigned int idx, double value)
     case 3: bevel = value; return;
     case 4: shrink = value; return;
     case 5: interiorChamfers = (value != 0); return;
+    case 6: engrave = (value != 0); return;
+    case 7: engraveDepth = value; return;
+    case 8: minStroke = value; return;
     default: return;
   }
 }
@@ -137,6 +180,11 @@ const char * stlExporter_0_c::getParameterTooltip(unsigned int idx) const
     case 3: return " Size of the bevel at the edges ";
     case 4: return " By how much should faces be inset into the voxel ";
     case 5: return " Chamfer the concave (interior) edges as well as the convex ones ";
+    case 6: return " Graba el número Känel en el extremo de las barras de burr, como lo muestra la vista 3D. "
+                    "Desmarcado por defecto ";
+    case 7: return " Profundidad del grabado, en unidades de una celda (0,1 = una décima del tamaño de la unidad) ";
+    case 8: return " El trazo más fino del número, en la unidad de salida, que tu impresora aún imprime. "
+                    "Los más finos se graban igual, con un aviso ";
 
     default: return "";
   }
@@ -151,9 +199,12 @@ stlExporter_c::parameterTypes stlExporter_0_c::getParameterType(unsigned int idx
     case 2:
     case 3:
     case 4:
+    case 7:
+    case 8:
     default:
       return PAR_TYP_POS_DOUBLE;
     case 5:
+    case 6:
       return PAR_TYP_SWITCH;
   }
 }

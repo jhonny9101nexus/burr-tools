@@ -126,7 +126,10 @@ void stlExport_c::cb_Update3DView(void)
     view3D->getView()->showMesh(p);
     char txt[100];
     snprintf(txt, 99, "Volumen: %1.1f unidades cúbicas\n", volume(*p));
-    status->copy_label(txt);
+    std::string line = txt;
+    if (!stl->getNote().empty())
+      line += "\n" + stl->getNote();
+    status->copy_label(line.c_str());
   }
   else
   {
@@ -411,6 +414,8 @@ void stlExport_c::exportSTL(int shape)
 
   try {
     stl->write(name, *v);
+    if (!stl->getNote().empty())
+      fl_message("%s", stl->getNote().c_str());
   }
 
   catch (stlException_c e) {

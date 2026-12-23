@@ -101,7 +101,7 @@ TEST_CASE("cube STL exporter uses the lookup mesher", "[cubemesh][stl]") {
   const int cells[][3] = { {0,0,0}, {0,1,0}, {0,1,1}, {1,0,0}, {1,0,1}, {2,0,0}, {2,1,0}, {2,2,0}, {1,2,0}, {0,2,0} };
   for (const auto & c : cells) v->setState(c[0], c[1], c[2], voxel_c::VX_FILLED);
   std::unique_ptr<stlExporter_c> ex(gt.getStlExporter());
-  REQUIRE(ex->numParameters() == 6);
+  REQUIRE(ex->numParameters() == 9);
   ex->setParameter(0, 10);      /* unit size */
   ex->setParameter(3, 1.0);     /* bevel */
   ex->setParameter(4, 0.5);     /* offset */
